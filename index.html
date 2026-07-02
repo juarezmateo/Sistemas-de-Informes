@@ -1,0 +1,1867 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Sistema de Informes de Convivencia - Escuela Técnica Ingeniero Eduardo Latzina</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+    <style>
+        :root {
+            --primary: #1e3a8a;
+            --primary-light: #3b82f6;
+            --primary-dark: #172554;
+            --accent: #f59e0b;
+            --danger: #ef4444;
+            --success: #10b981;
+            --bg-main: #f8fafc;
+            --bg-card: #ffffff;
+            --text-dark: #0f172a;
+            --text-muted: #64748b;
+            --border: #cbd5e1;
+            --radius: 8px;
+            --shadow: 0 4px 6px -1px rgb(0 0 0 / 0.1), 0 2px 4px -2px rgb(0 0 0 / 0.1);
+            --sidebar-width: 240px;
+        }
+
+        * { box-sizing: border-box; margin: 0; padding: 0; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+
+        body { background-color: var(--bg-main); color: var(--text-dark); line-height: 1.6; display: flex; flex-direction: column; min-height: 100vh; }
+
+        /* ── HEADER ── */
+        header {
+            background-color: var(--primary);
+            color: white;
+            padding: 12px 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            box-shadow: var(--shadow);
+            position: fixed;
+            top: 0; left: 0; right: 0;
+            z-index: 100;
+            height: 56px;
+        }
+        .header-title { display: flex; align-items: center; gap: 10px; }
+        .header-emblem { width: 34px; height: 34px; border-radius: 8px; background: rgba(255,255,255,0.12); border: 1px solid rgba(255,255,255,0.25); display: flex; align-items: center; justify-content: center; font-size: 1.05rem; flex-shrink: 0; }
+        .header-title h1 { font-size: 1.2rem; font-weight: 700; letter-spacing: 0.2px; }
+        .header-title p { font-size: 0.75rem; color: #93c5fd; }
+        .simulator-badge { background-color: var(--accent); color: var(--primary-dark); padding: 3px 10px; border-radius: 20px; font-weight: bold; font-size: 0.8rem; }
+
+        /* ── SIDEBAR ── */
+        #sidebar {
+            position: fixed;
+            top: 56px; bottom: 0; left: 0;
+            width: var(--sidebar-width);
+            background-color: #0f172a;
+            color: white;
+            display: flex;
+            flex-direction: column;
+            z-index: 90;
+            border-right: 1px solid #1e293b;
+            overflow-y: auto;
+        }
+        .sidebar-nav { flex: 1; padding: 12px 8px; display: flex; flex-direction: column; gap: 2px; }
+        .nav-btn {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 9px 12px;
+            border-radius: 6px;
+            border: none;
+            background: transparent;
+            color: #94a3b8;
+            font-size: 0.875rem;
+            font-weight: 500;
+            cursor: pointer;
+            text-align: left;
+            width: 100%;
+            transition: background 0.15s, color 0.15s;
+        }
+        .nav-btn:hover { background: #1e293b; color: #e2e8f0; }
+        .nav-btn.active { background: #1e40af; color: white; }
+        .nav-btn .nav-icon { font-size: 1.1rem; width: 20px; text-align: center; }
+        .sidebar-footer { padding: 14px 16px; border-top: 1px solid #1e293b; font-size: 0.68rem; color: #475569; line-height: 1.5; }
+        .sidebar-footer strong { color: #94a3b8; display: block; font-size: 0.72rem; margin-bottom: 2px; }
+
+        /* Role selector in sidebar */
+        .sidebar-role { padding: 10px 12px; border-top: 1px solid #1e293b; }
+        .sidebar-role label { display: block; font-size: 0.7rem; color: #64748b; font-weight: 600; margin-bottom: 4px; text-transform: uppercase; letter-spacing: 0.5px; }
+        .sidebar-role select { width: 100%; padding: 6px 8px; border-radius: 4px; border: 1px solid #334155; background: #1e293b; color: #e2e8f0; font-size: 0.8rem; cursor: pointer; }
+
+        /* ── MAIN LAYOUT ── */
+        #app-body { margin-top: 56px; margin-left: var(--sidebar-width); min-height: calc(100vh - 56px); }
+
+        /* ── SECTIONS ── */
+        .app-section { display: none; padding: 24px; max-width: 1200px; }
+        .app-section.visible { display: block; }
+
+        /* ── CARDS ── */
+        .card { background: var(--bg-card); border-radius: var(--radius); border: 1px solid #e2e8f0; padding: 20px; box-shadow: var(--shadow); margin-bottom: 20px; }
+        .card-title { font-size: 1.05rem; color: var(--primary); margin-bottom: 14px; border-bottom: 2px solid #f1f5f9; padding-bottom: 8px; display: flex; justify-content: space-between; align-items: center; }
+
+        /* ── FORM ELEMENTS (unchanged) ── */
+        .role-bar { background-color: #e2e8f0; padding: 8px 20px; display: flex; align-items: center; gap: 12px; font-size: 0.85rem; border-bottom: 1px solid var(--border); }
+        .role-bar select { padding: 4px 10px; border-radius: 4px; border: 1px solid var(--border); font-weight: 600; background: white; color: var(--primary); }
+
+        .form-group { margin-bottom: 16px; }
+        .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+        label { display: block; font-size: 0.83rem; font-weight: 600; margin-bottom: 4px; color: #334155; }
+        input[type="text"], input[type="date"], select, textarea {
+            width: 100%; padding: 9px; border: 1px solid var(--border); border-radius: 6px;
+            font-size: 0.93rem; background: #fff; color: var(--text-dark); transition: border-color 0.2s;
+        }
+        input:focus, select:focus, textarea:focus { outline: none; border-color: var(--primary-light); box-shadow: 0 0 0 3px rgba(59,130,246,0.15); }
+        input[disabled], select[disabled], textarea[disabled] { background: #f1f5f9; color: #64748b; cursor: not-allowed; }
+        .radio-group, .checkbox-group { display: flex; gap: 14px; margin-top: 4px; flex-wrap: wrap; }
+        .radio-option, .checkbox-option { display: flex; align-items: center; gap: 5px; font-size: 0.93rem; cursor: pointer; }
+
+        /* ── BUTTONS ── */
+        .btn { padding: 9px 18px; border: none; border-radius: 6px; font-weight: 600; cursor: pointer; transition: background-color 0.2s; font-size: 0.93rem; display: inline-flex; align-items: center; gap: 7px; }
+        .btn-primary { background-color: var(--primary); color: white; }
+        .btn-primary:hover { background-color: var(--primary-dark); }
+        .btn-success { background-color: var(--success); color: white; }
+        .btn-success:hover { background-color: #059669; }
+        .btn-secondary { background-color: #e2e8f0; color: #334155; }
+        .btn-secondary:hover { background-color: #cbd5e1; }
+        .btn-danger { background-color: var(--danger); color: white; }
+        .btn-danger:hover { background-color: #dc2626; }
+        .btn-sm { padding: 4px 10px; font-size: 0.78rem; }
+
+        /* ── WORKFLOW INDICATORS & SECTIONS (unchanged) ── */
+        .workflow-indicator { display: flex; justify-content: space-between; margin-bottom: 22px; border-radius: 30px; overflow: hidden; background-color: #e2e8f0; }
+        .workflow-step { flex: 1; text-align: center; padding: 7px 8px; font-size: 0.78rem; font-weight: 600; color: var(--text-muted); }
+        .workflow-step.completed { background-color: #d1fae5; color: #065f46; }
+        .workflow-step.current { background-color: #dbeafe; color: #1e40af; }
+
+        .section-block { background: #fafafa; border: 1px solid #e2e8f0; padding: 14px; border-radius: 6px; margin-bottom: 18px; }
+        .section-block h3 { font-size: 0.98rem; color: var(--primary-dark); margin-bottom: 10px; display: flex; align-items: center; gap: 7px; }
+        .info-tag-container { background-color: #eff6ff; border-left: 4px solid var(--primary-light); padding: 9px; margin-bottom: 14px; font-size: 0.83rem; color: #1e40af; }
+
+        /* ── BADGE ── */
+        .badge { font-size: 0.72rem; padding: 2px 8px; border-radius: 12px; font-weight: 600; display: inline-block; margin-top: 4px; }
+        .badge-leve { background-color: #fef3c7; color: #d97706; }
+        .badge-grave { background-color: #fee2e2; color: #dc2626; }
+        .badge-muygrave { background-color: #fca5a5; color: #7f1d1d; }
+        .badge-suspenso { background-color: #f1f5f9; color: #475569; }
+        .badge-pendiente { background-color: #fef3c7; color: #92400e; }
+        .badge-resuelto { background-color: #d1fae5; color: #065f46; }
+        .badge-anulado { background-color: #fee2e2; color: #991b1b; }
+
+        /* ── REPORTS LIST ── */
+        .report-item { padding: 11px; border: 1px solid #e2e8f0; border-radius: 6px; margin-bottom: 9px; cursor: pointer; transition: all 0.2s; background-color: #f8fafc; }
+        .report-item:hover { border-color: var(--primary-light); background-color: #f0fdf4; }
+        .report-item.active { border-left: 5px solid var(--primary); background-color: #eff6ff; font-weight: 500; }
+        .report-list { list-style: none; }
+
+        /* ── STUDENTS LIST — new table-style professional grid ── */
+        .students-grid { display: flex; flex-direction: column; gap: 0; border: 1px solid #e2e8f0; border-radius: 10px; overflow: hidden; background: white; box-shadow: var(--shadow); }
+        .students-table-header {
+            display: grid;
+            grid-template-columns: 2fr 1fr 80px 80px 80px 80px 110px;
+            gap: 0;
+            background: #f1f5f9;
+            border-bottom: 2px solid #e2e8f0;
+            padding: 9px 18px;
+        }
+        .students-table-header span { font-size: 0.68rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.7px; color: #64748b; }
+        .student-card {
+            display: grid;
+            grid-template-columns: 2fr 1fr 80px 80px 80px 80px 110px;
+            align-items: center;
+            gap: 0;
+            padding: 12px 18px;
+            cursor: pointer;
+            transition: background 0.15s;
+            border-bottom: 1px solid #f1f5f9;
+            background: white;
+        }
+        .student-card:last-child { border-bottom: none; }
+        .student-card:hover { background: #f8fafc; }
+        .student-card-name-cell { display: flex; align-items: center; gap: 12px; min-width: 0; }
+        .student-avatar {
+            width: 36px; height: 36px; border-radius: 50%;
+            background: linear-gradient(135deg, #1e3a8a 0%, #2563eb 100%);
+            color: white; display: flex; align-items: center; justify-content: center;
+            font-size: 0.75rem; font-weight: 700; flex-shrink: 0; letter-spacing: 0.5px;
+        }
+        .student-card-info h4 { font-size: 0.88rem; font-weight: 600; color: #0f172a; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+        .student-card-info p { font-size: 0.73rem; color: #94a3b8; margin-top: 1px; }
+        .student-col-value { font-size: 0.82rem; color: #334155; font-weight: 500; }
+        .student-col-value.dni { font-size: 0.75rem; color: #64748b; font-family: monospace; }
+        .sev-dot { display: inline-block; width: 9px; height: 9px; border-radius: 50%; margin-right: 5px; vertical-align: middle; }
+        .sev-count { font-size: 0.82rem; font-weight: 700; }
+        .sev-count.leve-c { color: #b45309; }
+        .sev-count.grave-c { color: #dc2626; }
+        .sev-count.mg-c { color: #9333ea; }
+        .sev-count.total-c { color: #1e3a8a; }
+        .sev-count.zero { color: #cbd5e1; font-weight: 400; }
+        .student-row-action { display: flex; justify-content: flex-end; }
+        .btn-ver-detalle { font-size: 0.75rem; font-weight: 600; padding: 5px 12px; border-radius: 6px; border: 1px solid #cbd5e1; background: white; color: #334155; cursor: pointer; transition: all 0.15s; white-space: nowrap; }
+        .btn-ver-detalle:hover { background: #1e3a8a; color: white; border-color: #1e3a8a; }
+        .link-btn { font-size: 0.78rem; color: var(--primary-light); background: none; border: none; cursor: pointer; font-weight: 600; white-space: nowrap; }
+        .link-btn:hover { text-decoration: underline; }
+        .student-card-footer { display: none; }
+
+        /* ── STUDENT DETAIL VIEW — new professional layout ── */
+        .student-detail-strip {
+            display: flex; align-items: center; gap: 20px;
+            background: linear-gradient(135deg, #0f2159 0%, #1e3a8a 60%, #1d4ed8 100%);
+            border-radius: 12px; padding: 24px 28px; color: white; margin-bottom: 24px;
+            box-shadow: 0 4px 20px rgba(30,58,138,0.25);
+            position: relative; overflow: hidden;
+        }
+        .student-detail-strip::after { content:''; position:absolute; right:-20px; top:-20px; width:160px; height:160px; border-radius:50%; background:rgba(255,255,255,0.04); }
+        .student-avatar-lg { width: 60px; height: 60px; border-radius: 50%; background: rgba(255,255,255,0.15); color: white; display: flex; align-items: center; justify-content: center; font-size: 1.2rem; font-weight: 800; flex-shrink: 0; border: 2px solid rgba(255,255,255,0.3); backdrop-filter: blur(4px); }
+        .student-detail-info { flex: 1; }
+        .student-detail-info h2 { font-size: 1.25rem; font-weight: 800; margin-bottom: 3px; letter-spacing: -0.3px; }
+        .student-detail-info p { font-size: 0.8rem; color: rgba(255,255,255,0.7); }
+        .student-detail-info .detail-sub { display: flex; gap: 16px; margin-top: 4px; flex-wrap: wrap; }
+        .detail-chip { font-size: 0.72rem; background: rgba(255,255,255,0.12); padding: 2px 9px; border-radius: 20px; color: rgba(255,255,255,0.9); border: 1px solid rgba(255,255,255,0.15); }
+        /* ── KPI / ESTADÍSTICAS ── */
+        .kpi-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 14px; margin-bottom: 22px; }
+        .kpi-card {
+            background: var(--bg-card); border: 1px solid #e2e8f0; border-radius: 10px;
+            padding: 16px 18px; box-shadow: var(--shadow); border-top: 3px solid var(--border);
+            display: flex; flex-direction: column; gap: 4px; transition: transform 0.15s, box-shadow 0.15s;
+        }
+        .kpi-card:hover { transform: translateY(-2px); box-shadow: 0 10px 18px -6px rgb(0 0 0 / 0.12); }
+        .kpi-card .kpi-value { font-size: 2rem; font-weight: 800; color: var(--text-dark); line-height: 1; }
+        .kpi-card .kpi-label { font-size: 0.7rem; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.6px; margin-top: 2px; }
+        .kpi-card .kpi-icon { font-size: 1.1rem; margin-bottom: 4px; }
+        .kpi-leve        { border-top-color: #f59e0b; }
+        .kpi-grave       { border-top-color: #ef4444; }
+        .kpi-muygrave    { border-top-color: #9333ea; }
+        .kpi-advertencia { border-top-color: #94a3b8; }
+        .kpi-total       { border-top-color: var(--primary); }
+        .kpi-pendiente   { border-top-color: #d97706; }
+        .kpi-resuelto    { border-top-color: #10b981; }
+        .kpi-anulado     { border-top-color: #dc2626; }
+        .kpi-section-label { font-size: 0.75rem; font-weight: 700; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.8px; margin-bottom: 12px; display: flex; align-items: center; gap: 8px; }
+        .kpi-section-label::after { content:''; flex:1; height:1px; background:#e2e8f0; }
+
+        /* ── MODAL HISTORIAL ── */
+        .historial-modal-overlay { position:fixed; inset:0; background:rgba(0,0,0,0.55); z-index:300; display:none; align-items:center; justify-content:center; padding:16px; }
+        .historial-modal-overlay.open { display:flex; }
+        .historial-modal-box { background:white; border-radius:12px; box-shadow:0 20px 60px rgba(0,0,0,0.3); max-width:680px; width:100%; max-height:88vh; display:flex; flex-direction:column; }
+        .historial-modal-header { padding:16px 20px; border-bottom:1px solid #e2e8f0; display:flex; justify-content:space-between; align-items:center; flex-shrink:0; }
+        .historial-modal-header h3 { font-size:1rem; font-weight:700; color:var(--text-dark); }
+        .historial-modal-body { padding:18px 20px; overflow-y:auto; flex:1; }
+
+        /* ── REPORT DETAIL ITEMS — clean card style ── */
+        .report-history-item { padding: 14px 16px; border: 1px solid #e8edf3; border-radius: 8px; margin-bottom: 8px; border-left: 3px solid #cbd5e1; background: #fafbfd; transition: box-shadow 0.15s; }
+        .report-history-item:hover { box-shadow: 0 2px 10px rgba(0,0,0,0.07); }
+        .report-history-item.leve { border-left-color: #f59e0b; background: #fffdf7; }
+        .report-history-item.grave { border-left-color: #ef4444; background: #fff8f8; }
+        .report-history-item.muy_grave { border-left-color: #9333ea; background: #fdf8ff; }
+        .report-history-item.consejo_aula { border-left-color: #7c3aed; }
+        .report-history-item.consejo { border-left-color: #2563eb; }
+        .report-history-item.suspenso { border-left-color: #94a3b8; }
+        .report-history-item-header { display: flex; justify-content: space-between; align-items: flex-start; margin-bottom: 6px; flex-wrap: wrap; gap: 6px; }
+        .report-history-item h5 { font-size: 0.88rem; font-weight: 600; color: var(--text-dark); line-height: 1.4; }
+        .report-history-item p { font-size: 0.8rem; color: var(--text-muted); }
+
+        /* ── ALUMNO DETAIL FICHA ── */
+        .alumno-ficha { display:grid; grid-template-columns:1fr 1fr; gap:12px; margin-bottom:20px; }
+        .alumno-ficha-field { background:#f8fafc; border:1px solid #e8edf3; border-radius:7px; padding:10px 14px; }
+        .alumno-ficha-field .field-label { font-size:0.67rem; font-weight:700; text-transform:uppercase; letter-spacing:0.6px; color:#94a3b8; margin-bottom:3px; }
+        .alumno-ficha-field .field-val { font-size:0.88rem; font-weight:600; color:#1e293b; }
+
+        /* ── FILTERS ── */
+        .filters-bar { background: white; border: 1px solid #e2e8f0; border-radius: 8px; padding: 14px; margin-bottom: 18px; box-shadow: var(--shadow); }
+        .filters-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 12px; }
+
+        /* ── TABS ── */
+        .tabs-row { display: flex; gap: 8px; margin-bottom: 14px; flex-wrap: wrap; }
+        .tab-btn { padding: 7px 14px; border-radius: 6px; border: none; font-size: 0.83rem; font-weight: 600; cursor: pointer; transition: all 0.15s; background: #f1f5f9; color: #475569; }
+        .tab-btn.active { background: var(--primary); color: white; }
+        .tab-btn .tab-count { font-size: 0.7rem; background: rgba(255,255,255,0.2); padding: 1px 5px; border-radius: 8px; margin-left: 4px; }
+        .tab-btn:not(.active) .tab-count { background: #e2e8f0; color: #64748b; }
+
+        /* ── TOAST ── */
+        .toast-container { position: fixed; bottom: 18px; right: 18px; z-index: 9999; }
+        .toast { background-color: #1e293b; color: white; padding: 11px 20px; border-radius: 6px; box-shadow: var(--shadow); margin-top: 8px; display: flex; align-items: center; gap: 8px; animation: slideIn 0.3s ease-out forwards; }
+        @keyframes slideIn { from { transform: translateY(100%); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+
+        /* ── MODAL ── */
+        .modal-overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.5); z-index: 200; display: none; align-items: center; justify-content: center; padding: 16px; }
+        .modal-overlay.open { display: flex; }
+        .modal-box { background: white; border-radius: 12px; box-shadow: 0 20px 60px rgba(0,0,0,0.3); max-width: 700px; width: 100%; max-height: 90vh; display: flex; flex-direction: column; }
+        .modal-header { padding: 18px 20px; border-bottom: 1px solid #e2e8f0; display: flex; justify-content: space-between; align-items: center; flex-shrink: 0; }
+        .modal-header h3 { font-size: 1.1rem; font-weight: 700; color: var(--text-dark); }
+        .modal-body { padding: 20px; overflow-y: auto; flex: 1; }
+        .modal-footer { padding: 14px 20px; border-top: 1px solid #e2e8f0; background: #f8fafc; border-radius: 0 0 12px 12px; display: flex; gap: 10px; justify-content: flex-end; flex-shrink: 0; flex-wrap: wrap; }
+        .btn-close { background: none; border: none; font-size: 1.3rem; cursor: pointer; color: #64748b; line-height: 1; }
+        .btn-close:hover { color: #0f172a; }
+
+        /* ── MODAL DETALLE — refined sections ── */
+        .modal-section-title { font-size: 0.68rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.8px; color: #94a3b8; margin-bottom: 8px; margin-top: 16px; }
+        .modal-section-title:first-child { margin-top: 0; }
+        .modal-field-box { font-size: 0.88rem; color: #334155; background: #f8fafc; padding: 11px 14px; border-radius: 7px; border: 1px solid #e8edf3; line-height: 1.6; }
+        .modal-field-box.student-text { background: #fffdf0; border-color: #fde68a; }
+        .modal-field-box.anulado { background: #fff1f2; border-color: #fca5a5; color: #991b1b; }
+        .modal-student-header { display: flex; align-items: center; gap: 14px; padding: 16px; background: linear-gradient(135deg, #0f2159 0%, #1e3a8a 100%); border-radius: 10px; color: white; margin-bottom: 18px; }
+        .modal-avatar { width: 44px; height: 44px; border-radius: 50%; background: rgba(255,255,255,0.15); display: flex; align-items: center; justify-content: center; font-size: 0.9rem; font-weight: 800; flex-shrink: 0; border: 2px solid rgba(255,255,255,0.25); }
+        .modal-student-info h4 { font-size: 1rem; font-weight: 800; margin-bottom: 2px; }
+        .modal-student-info p { font-size: 0.75rem; color: rgba(255,255,255,0.75); }
+        .modal-badges-row { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 18px; }
+        .modal-meta-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 4px; }
+        .modal-meta-cell { background: #f8fafc; border: 1px solid #e8edf3; border-radius: 7px; padding: 10px 13px; }
+        .modal-meta-cell .meta-label { font-size: 0.67rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.6px; color: #94a3b8; margin-bottom: 3px; }
+        .modal-meta-cell .meta-val { font-size: 0.85rem; font-weight: 600; color: #1e293b; }
+
+        /* ── BACK BTN ── */
+        .back-btn { display: flex; align-items: center; gap: 7px; background: none; border: none; cursor: pointer; color: #64748b; font-size: 0.9rem; font-weight: 600; padding: 0; margin-bottom: 18px; }
+        .back-btn:hover { color: var(--primary); }
+        .back-btn::before { content: '←'; font-size: 1.1rem; }
+
+        /* ── BACKEND CONSOLE ── */
+        .console-card { background: #1e293b; color: #f8fafc; border-radius: var(--radius); padding: 14px; margin-top: 16px; }
+        .console-title { color: #38bdf8; font-size: 0.9rem; font-weight: 600; margin-bottom: 8px; }
+        #backendLogs { font-family: monospace; font-size: 0.82rem; overflow-x: auto; white-space: pre-wrap; max-height: 120px; overflow-y: auto; }
+
+        /* ── SEARCH BOX ── */
+        .search-box { position: relative; }
+        .search-box input { padding-left: 32px; }
+        .search-box::before { content: '🔍'; position: absolute; left: 9px; top: 50%; transform: translateY(-50%); font-size: 0.85rem; }
+        #studentSearchResults { display: none; position: absolute; z-index: 10; left: 0; right: 0; background-color: #fff; border: 1px solid var(--border); border-radius: 6px; margin-top: 4px; max-height: 260px; overflow-y: auto; box-shadow: var(--shadow); }
+
+        /* ── PAGE TITLE ── */
+        .page-title { font-size: 1.4rem; font-weight: 800; color: var(--text-dark); margin-bottom: 6px; }
+        .page-subtitle { font-size: 0.85rem; color: var(--text-muted); margin-bottom: 20px; }
+
+        /* ── EMPTY STATE ── */
+        .empty-state { text-align: center; padding: 40px 20px; color: var(--text-muted); }
+        .empty-state .empty-icon { font-size: 3rem; margin-bottom: 10px; }
+
+        /* PDF button */
+        .btn-pdf { background: #1e293b; color: white; }
+        .btn-pdf:hover { background: #0f172a; }
+
+        @media (max-width: 900px) {
+            #sidebar { display: none; }
+            #app-body { margin-left: 0; }
+            .kpi-grid { grid-template-columns: repeat(2, 1fr); }
+            .charts-row { grid-template-columns: 1fr; }
+            .form-row { grid-template-columns: 1fr; }
+        }
+    </style>
+</head>
+<body>
+
+<!-- ═══════════════════ HEADER ═══════════════════ -->
+<header>
+    <div class="header-title">
+        <div class="header-emblem">🏫</div>
+        <div>
+            <h1>Sistema de Convivencia Escolar</h1>
+            <p>Escuela Técnica N-35 Ingeniero Eduardo Latzina</p>
+        </div>
+    </div>
+    <span class="simulator-badge">PROTOTIPO V2.0</span>
+</header>
+
+<!-- ═══════════════════ SIDEBAR ═══════════════════ -->
+<aside id="sidebar">
+    <nav class="sidebar-nav">
+        <button class="nav-btn active" onclick="showSection('informes')" id="nav-informes">
+            <span class="nav-icon">📋</span> Informes
+        </button>
+        <button class="nav-btn" onclick="showSection('alumnos')" id="nav-alumnos">
+            <span class="nav-icon">🎓</span> Alumnos
+        </button>
+       
+    </nav>
+    <div class="sidebar-role">
+        <label>Simular rol</label>
+        <select id="roleSelector" onchange="changeSimulationRole()">
+            <option value="Profesor">Profesor</option>
+            <option value="Alumno">Alumno</option>
+            <option value="Regente">Regente / Directivo</option>
+            <option value="Tutor">Padre / Tutor</option>
+            <option value="PAT">PAT</option>
+            <option value="Secretaria">Secretaría</option>
+        </select>
+        <div id="rolePermissionsHint" style="font-size:0.72rem; color:#64748b; margin-top:5px; font-style:italic;"></div>
+    </div>
+    <div class="sidebar-footer">
+        <strong>Escuela Técnica N-35</strong>
+        Ing. Eduardo Latzina · Plan CABA Secundaria Aprende
+    </div>
+</aside>
+
+<!-- ═══════════════════ APP BODY ═══════════════════ -->
+<div id="app-body">
+
+<!-- ────────────────── SECTION: INFORMES ────────────────── -->
+<div id="section-informes" class="app-section visible">
+    <div class="page-title">Informes de Convivencia</div>
+    <div class="page-subtitle">Gestión de informes disciplinarios según el Reglamento de Convivencia CABA</div>
+
+    <!-- ESTADÍSTICAS GENERALES -->
+    <div class="kpi-section-label">Panel General de Estadísticas</div>
+    <div class="kpi-grid" id="informes-kpi-overview"></div>
+
+    <!-- TABS -->
+    <div class="tabs-row" id="informes-tabs">
+        <button class="tab-btn active" onclick="setInformesTab('todos')" id="tab-todos">Todos <span class="tab-count" id="cnt-todos">0</span></button>
+        <button class="tab-btn" onclick="setInformesTab('pendiente')" id="tab-pendiente">Pendientes <span class="tab-count" id="cnt-pendiente">0</span></button>
+        <button class="tab-btn" onclick="setInformesTab('resuelto')" id="tab-resuelto">Resueltos <span class="tab-count" id="cnt-resuelto">0</span></button>
+        <button class="tab-btn" onclick="setInformesTab('anulado')" id="tab-anulado">Anulados <span class="tab-count" id="cnt-anulado">0</span></button>
+    </div>
+
+    <!-- FILTERS -->
+    <div class="filters-bar">
+        <div class="filters-grid">
+            <div>
+                <label style="font-size:0.75rem;color:#64748b;">Buscar alumno</label>
+                <input type="text" id="filtro-busqueda" placeholder="Nombre o DNI..." oninput="renderInformesList()">
+            </div>
+            <div>
+                <label style="font-size:0.75rem;color:#64748b;">Gravedad</label>
+                <select id="filtro-gravedad" onchange="renderInformesList()">
+                    <option value="">Todas</option>
+                    <option value="LEVE">Leve</option>
+                    <option value="GRAVE">Grave</option>
+                    <option value="MUY GRAVE">Muy Grave</option>
+                    <option value="SUSPENSO">Advertencia</option>
+                </select>
+            </div>
+            <div>
+                <label style="font-size:0.75rem;color:#64748b;">Emisor</label>
+                <input type="text" id="filtro-emisor" placeholder="Nombre docente..." oninput="renderInformesList()">
+            </div>
+            <div style="display:flex;align-items:flex-end;">
+                <button class="btn btn-primary" style="padding:7px 14px;font-size:0.83rem;" onclick="openNewReportModal()">+ Nuevo Informe</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- REPORTS LIST -->
+    <div id="informes-list"></div>
+</div>
+
+<!-- ────────────────── SECTION: ALUMNOS ────────────────── -->
+<div id="section-alumnos" class="app-section">
+    <!-- STUDENT LIST VIEW -->
+    <div id="view-alumnos-lista">
+        <div class="page-title">Alumnos</div>
+        <div class="page-subtitle">Historial de informes y seguimiento por estudiante</div>
+
+        <div class="filters-bar">
+            <div class="filters-grid">
+                <div>
+                    <label style="font-size:0.75rem;color:#64748b;">Nombre o Apellido</label>
+                    <input type="text" id="filtro-alumno-nombre" placeholder="Ej: Miranda..." oninput="renderAlumnosList()">
+                </div>
+                <div>
+                    <label style="font-size:0.75rem;color:#64748b;">Año</label>
+                    <select id="filtro-alumno-year" onchange="renderAlumnosList()">
+                        <option value="">Todos</option>
+                        <option value="1">1°</option><option value="2">2°</option><option value="3">3°</option>
+                        <option value="4">4°</option><option value="5">5°</option><option value="6">6°</option>
+                    </select>
+                </div>
+                <div>
+                    <label style="font-size:0.75rem;color:#64748b;">División</label>
+                    <select id="filtro-alumno-division" onchange="renderAlumnosList()">
+                        <option value="">Todas</option>
+                        <option value="1">1</option><option value="2">2</option><option value="3">3</option>
+                        <option value="4">4</option><option value="5">5</option>
+                    </select>
+                </div>
+                <div>
+                    <label style="font-size:0.75rem;color:#64748b;">Ordenar por</label>
+                    <select id="filtro-alumno-orden" onchange="renderAlumnosList()">
+                        <option value="informes_desc">Más informes</option>
+                        <option value="informes_asc">Menos informes</option>
+                        <option value="nombre_asc">Nombre A-Z</option>
+                        <option value="nombre_desc">Nombre Z-A</option>
+                    </select>
+                </div>
+            </div>
+        </div>
+
+        <div id="alumnos-grid" class="students-grid">
+            <div class="students-table-header">
+                <span>Estudiante</span>
+                <span>Curso</span>
+                <span style="text-align:center;">Leves</span>
+                <span style="text-align:center;">Graves</span>
+                <span style="text-align:center;">Muy Gr.</span>
+                <span style="text-align:center;">Total</span>
+                <span></span>
+            </div>
+        </div>
+        <div id="alumnos-empty" class="empty-state" style="display:none;">
+            <div class="empty-icon">🔍</div>
+            <p>No se encontraron alumnos</p>
+        </div>
+    </div>
+
+    <!-- STUDENT DETAIL VIEW -->
+    <div id="view-alumno-detalle" style="display:none;">
+        <button class="back-btn" onclick="volverALista()">Volver a Alumnos</button>
+
+        <!-- Ficha del alumno -->
+        <div id="alumno-ficha-header"></div>
+
+        <!-- Botón historial + acciones -->
+        <div style="display:flex;gap:10px;margin-bottom:20px;flex-wrap:wrap;">
+            <button class="btn btn-primary" onclick="abrirHistorialModal()">📋 Ver historial de informes</button>
+            <button class="btn btn-pdf" onclick="downloadPDFAlumno()">⬇ Descargar PDF del legajo</button>
+        </div>
+
+        <!-- Resumen compacto -->
+        <div id="alumno-resumen-compacto"></div>
+    </div>
+</div>
+
+<!-- ────────────────── SECTION: AJUSTES ────────────────── -->
+<div id="section-ajustes" class="app-section">
+    <div class="page-title">Ajustes</div>
+    <div class="page-subtitle">Configuración del sistema</div>
+
+    <div class="card">
+        <div class="card-title">Novedades v2.0</div>
+        <ul style="font-size:0.87rem;color:#334155;line-height:1.9;padding-left:20px;">
+            <li>✅ <strong>Sidebar de navegación</strong> con secciones Informes, Alumnos y Ajustes.</li>
+            <li>✅ <strong>Vista de Alumnos</strong> con filtros, búsqueda y tarjetas con contador de informes.</li>
+            <li>✅ <strong>Detalle de Alumno</strong> con estadísticas de gravedad, gráficos interactivos y línea de tiempo.</li>
+            <li>✅ <strong>Historial completo</strong> de informes por alumno con estados y colores de instancia.</li>
+            <li>✅ <strong>Observaciones y Acciones</strong> por alumno (seguimiento, suspensión, entrevista, etc.).</li>
+            <li>✅ <strong>Descarga de PDF</strong> de cualquier informe desde la lista y desde el detalle del alumno.</li>
+            <li>✅ <strong>Tabs y filtros</strong> en la lista de informes (Todos / Pendientes / Resueltos / Anulados).</li>
+            <li>✅ <strong>Modal de detalle</strong> con historial de movimientos tipo timeline por informe.</li>
+            <li>✅ <strong>Selector de rol</strong> movido al sidebar para mayor limpieza visual.</li>
+            <li>✅ Toda la estética original y el formulario de carga de informes se mantienen sin cambios.</li>
+        </ul>
+    </div>
+
+    <div class="card">
+        <div class="card-title">Acerca de</div>
+        <div style="font-size:0.87rem;color:#334155;line-height:1.8;">
+            <p><strong>Sistema de Convivencia Escolar — Escuela Técnica N-35 Ingeniero Eduardo Latzina</strong></p>
+            <p style="margin-top:8px;">Versión <strong>v2.0</strong></p>
+            <div style="margin-top:12px;background:#fffbeb;border:1px solid #fcd34d;border-radius:6px;padding:10px;font-size:0.83rem;color:#92400e;">
+                ⚠️ Este es un prototipo funcional. Los datos son simulados en memoria y no persisten entre sesiones.
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- ────────────────── MODAL: NUEVO/EDITAR INFORME ────────────────── -->
+<div id="modal-informe" class="modal-overlay">
+    <div class="modal-box" style="max-width:820px;">
+        <div class="modal-header">
+            <h3 id="modal-informe-title">Nuevo Informe</h3>
+            <button class="btn-close" onclick="closeReportModal()">✕</button>
+        </div>
+        <div class="modal-body">
+            <!-- Role hint for modal -->
+            <div id="modal-role-hint" class="info-tag-container" style="margin-bottom:14px;"></div>
+
+            <div class="workflow-indicator" id="modal-workflow">
+                <div class="workflow-step completed" id="mws-1">1. Creación</div>
+                <div class="workflow-step" id="mws-2">2. Descargo</div>
+                <div class="workflow-step" id="mws-3">3. Consejos</div>
+                <div class="workflow-step" id="mws-4">4. Dictamen</div>
+                <div class="workflow-step" id="mws-5">5. Notificado</div>
+            </div>
+
+            <form id="convivenciaForm" onsubmit="handleFormSubmit(event)">
+                <input type="hidden" id="edit-report-id">
+
+                <!-- SECCIÓN 1 -->
+                <div class="section-block">
+                    <h3>1. Encabezado e Identificación del Alumno</h3>
+                    <div class="form-group" style="position:relative;">
+                        <label>Buscar Alumno por Nombre o DNI</label>
+                        <input type="text" id="studentSearchInput" placeholder="Escriba nombre o DNI..." oninput="filterStudentSearch()" autocomplete="off" />
+                        <div id="studentSearchResults"></div>
+                    </div>
+                    <div class="form-row" style="grid-template-columns:repeat(4,1fr);gap:9px;margin-bottom:14px;">
+                        <div class="form-group" style="margin-bottom:0;">
+                            <label>Año</label>
+                            <select id="filter_year" onchange="updateStudentSelector()"></select>
+                        </div>
+                        <div class="form-group" style="margin-bottom:0;">
+                            <label>División</label>
+                            <select id="filter_division" onchange="updateStudentSelector()"></select>
+                        </div>
+                        <div class="form-group" style="margin-bottom:0;">
+                            <label>Especialidad</label>
+                            <select id="filter_specialty" onchange="updateStudentSelector()">
+                                <option value="Computación">Computación</option>
+                                <option value="Automotor">Automotor</option>
+                            </select>
+                        </div>
+                        <div class="form-group" style="margin-bottom:0;">
+                            <label>Estudiante *</label>
+                            <select id="form_student_id" required onchange="syncStudentData()"></select>
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>Jurisdicción / Institución</label>
+                            <input type="text" value="Ministerio de Educación CABA - Escuela Técnica Secundaria" disabled />
+                        </div>
+                        <div class="form-group">
+                            <label>Año y División Confirmado</label>
+                            <input type="text" id="form_student_course" readonly style="background:#f1f5f9;" />
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>DNI / Legajo</label>
+                            <input type="text" id="form_student_dni" readonly style="background:#f1f5f9;" />
+                        </div>
+                        <div class="form-group">
+                            <label>Email Institucional Alumno</label>
+                            <input type="text" id="form_student_email" readonly style="background:#f1f5f9;" />
+                        </div>
+                    </div>
+                </div>
+
+                <!-- SECCIÓN 2 -->
+                <div class="section-block">
+                    <h3>2. Descripción del Hecho (Transgresión)</h3>
+                    <div class="form-group">
+                        <label>Detalle de la acción (Conducta observada contraria al Reglamento) *</label>
+                        <textarea id="form_description" rows="4" required placeholder="Describa de manera clara y objetiva lo ocurrido con fecha y lugar..."></textarea>
+                    </div>
+                </div>
+
+                <!-- SECCIÓN 3 -->
+                <div class="section-block">
+                    <h3>3. Origen y Emisor de la Solicitud</h3>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>Docente / Emisor *</label>
+                            <input type="text" id="form_issuer_name" required placeholder="Nombre completo del emisor" />
+                        </div>
+                        <div class="form-group">
+                            <label>Cargo / Función *</label>
+                            <select id="form_issuer_role" required>
+                                <option value="Profesor">Profesor de Asignatura</option>
+                                <option value="Preceptor">Preceptor de Curso</option>
+                                <option value="Tutor">Tutor / Coordinador</option>
+                                <option value="Regente">Regente Técnico/De Cultura</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>Fecha de Emisión *</label>
+                            <input type="date" id="form_issue_date" required />
+                        </div>
+                        <div class="form-group">
+                            <label>Firma Digital Emisor</label>
+                            <input type="text" id="form_issuer_signature" readonly value="Pendiente de guardado" style="font-style:italic;background:#f1f5f9;color:#475569;" />
+                        </div>
+                    </div>
+                </div>
+
+                <!-- SECCIÓN 4 -->
+                <div class="section-block" id="block_student_statement">
+                    <h3>4. Descargo del Alumno/a</h3>
+                    <div class="info-tag-container" style="background:#fffbeb;border-color:var(--accent);color:#92400e;">
+                        Esta sección es de uso exclusivo para el estudiante implicado o su representante durante el proceso.
+                    </div>
+                    <div class="form-group">
+                        <label>Testimonio y Versión del Alumno/a</label>
+                        <textarea id="form_student_text" rows="3" placeholder="El estudiante puede redactar su versión de los acontecimientos..."></textarea>
+                    </div>
+                </div>
+
+                <!-- SECCIÓN 5 -->
+                <div class="section-block" id="block_councils">
+                    <h3>5. Informes de Consejos Colegiados e Intervención PAT</h3>
+                    <div class="form-group">
+                        <label>Informe del Consejo de Aula / Observaciones del PAT</label>
+                        <textarea id="form_pat_notes" rows="2" placeholder="Anotaciones de acompañamiento escolar..."></textarea>
+                    </div>
+                    <div class="form-group">
+                        <label>Informe del Consejo de Convivencia Institucional</label>
+                        <textarea id="form_council_notes" rows="2" placeholder="Resolución o análisis del cuerpo colegiado de convivencia..."></textarea>
+                    </div>
+                </div>
+
+                <!-- SECCIÓN 6 -->
+                <div class="section-block">
+                    <h3>6. Observaciones Adicionales</h3>
+                    <div class="form-group">
+                        <label>Notas de Autoridades o Aclaraciones Generales</label>
+                        <textarea id="form_additional_notes" rows="2" placeholder="Espacio libre para aclaraciones..."></textarea>
+                    </div>
+                </div>
+
+                <!-- SECCIÓN 7 -->
+                <div class="section-block" id="block_dictum">
+                    <h3>7. Clasificación y Dictamen Final de la Falta (Uso Exclusivo Directivo)</h3>
+                    <div class="form-group">
+                        <label>Gravedad de la Instancia Dictaminada</label>
+                        <div class="radio-group">
+                            <label class="radio-option"><input type="radio" name="severity" value="LEVE" id="rad_leve"> 1° Instancia: LEVE</label>
+                            <label class="radio-option"><input type="radio" name="severity" value="GRAVE" id="rad_grave"> 2° Instancia: GRAVE</label>
+                            <label class="radio-option"><input type="radio" name="severity" value="MUY GRAVE" id="rad_muygrave"> 3° Instancia: MUY GRAVE</label>
+                            <label class="radio-option"><input type="radio" name="severity" value="SUSPENSO" id="rad_suspenso"> Dejar en Advertencia</label>
+                        </div>
+                    </div>
+                    <div class="form-group">
+                        <label>Otra Consideración o Medida Pedagógica</label>
+                        <input type="text" id="form_other_considerations" placeholder="Ej. Citación a firma presencial, tareas comunitarias..." />
+                    </div>
+                    <div class="form-row">
+                        <div class="form-group">
+                            <label>Firma Autoridad (Regente/Rector)</label>
+                            <input type="text" id="form_director_signature" readonly style="font-weight:bold;background:#f1f5f9;" value="No Firmado" />
+                        </div>
+                        <div class="form-group">
+                            <label>Fecha Dictamen Final</label>
+                            <input type="date" id="form_director_date" />
+                        </div>
+                    </div>
+                </div>
+
+                <!-- SECCIÓN 8 -->
+                <div class="section-block" id="block_notifications">
+                    <h3>8. Módulo de Notificaciones Automáticas</h3>
+                    <div class="checkbox-group">
+                        <label class="checkbox-option"><input type="checkbox" id="chk_notify_student"> Notificación Electrónica Alumno</label>
+                        <label class="checkbox-option"><input type="checkbox" id="chk_notify_parent"> Notificación Padre/Madre/Tutor</label>
+                    </div>
+                </div>
+
+                <div style="display:flex;justify-content:flex-end;gap:10px;margin-top:16px;">
+                    <button type="button" class="btn btn-secondary" onclick="resetForm()">Restablecer</button>
+                    <button type="submit" class="btn btn-success" id="submitBtn">Guardar Informe</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<!-- ────────────────── MODAL: DETALLE INFORME ────────────────── -->
+<div id="modal-detalle" class="modal-overlay">
+    <div class="modal-box" style="max-width:680px;">
+        <div class="modal-header">
+            <h3>Detalle del Informe</h3>
+            <button class="btn-close" onclick="closeDetailModal()">✕</button>
+        </div>
+        <div class="modal-body" id="modal-detalle-body"></div>
+        <div class="modal-footer" id="modal-detalle-footer"></div>
+    </div>
+</div>
+
+<!-- ────────────────── BACKEND CONSOLE ────────────────── -->
+<div style="padding:0 24px 24px;" id="console-wrapper">
+    <div class="console-card">
+        <div class="console-title">Consola de Simulación (Backend Logs)</div>
+        <pre id="backendLogs">[INFO] Inicializando base de datos local simulada en memoria... OK
+[INFO] Cargados: Alumnos (41), Profesores (60), Preceptores (10), Regentes (7).
+[SISTEMA] Listo para operar bajo el Plan CABA Secundaria Aprende.</pre>
+    </div>
+</div>
+
+</div><!-- end #app-body -->
+
+<!-- ────────────────── MODAL: HISTORIAL DE INFORMES DEL ALUMNO ────────────────── -->
+<div id="modal-historial-alumno" class="historial-modal-overlay">
+    <div class="historial-modal-box">
+        <div class="historial-modal-header">
+            <h3 id="historial-modal-title">Historial de Informes</h3>
+            <button class="btn-close" onclick="cerrarHistorialModal()">✕</button>
+        </div>
+        <div class="historial-modal-body">
+            <div id="historial-modal-content"></div>
+        </div>
+    </div>
+</div>
+
+<div class="toast-container" id="toastContainer"></div>
+
+<!-- ═══════════════════ SCRIPTS ═══════════════════ -->
+<script>
+// ══════════════════════════════════════════════
+//  DATA
+// ══════════════════════════════════════════════
+const studentsDb = [
+    { id:1, name:"Agustina Miranda", year:6, division:2, specialty:"Computación", course:"6° 2° Computación", dni:"46.234.001", email:"amiranda@bue.edu.ar", parent_email:"tutor_miranda@gmail.com" },
+    { id:2, name:"Andacaba Madai", year:6, division:2, specialty:"Computación", course:"6° 2° Computación", dni:"46.234.002", email:"amadai@bue.edu.ar", parent_email:"tutor_madai@gmail.com" },
+    { id:3, name:"Angulo Brunetti Alejo Nahuel", year:6, division:2, specialty:"Computación", course:"6° 2° Computación", dni:"46.234.003", email:"aangulo@bue.edu.ar", parent_email:"tutor_angulo@gmail.com" },
+    { id:4, name:"Apicella Nazareno", year:6, division:2, specialty:"Computación", course:"6° 2° Computación", dni:"46.234.004", email:"napicella@bue.edu.ar", parent_email:"tutor_apicella@gmail.com" },
+    { id:5, name:"Barreira Joaquín", year:6, division:2, specialty:"Computación", course:"6° 2° Computación", dni:"46.234.005", email:"jbarreira@bue.edu.ar", parent_email:"tutor_barreira@gmail.com" },
+    { id:6, name:"Bartero Lautaro", year:6, division:2, specialty:"Computación", course:"6° 2° Computación", dni:"46.234.006", email:"lbartero@bue.edu.ar", parent_email:"tutor_bartero@gmail.com" },
+    { id:7, name:"Belay Piedrabuena Martin", year:6, division:2, specialty:"Computación", course:"6° 2° Computación", dni:"46.234.007", email:"mbelay@bue.edu.ar", parent_email:"tutor_belay@gmail.com" },
+    { id:8, name:"Choquehuanca Marco Antonio", year:6, division:2, specialty:"Computación", course:"6° 2° Computación", dni:"46.234.008", email:"mchoquehuanca@bue.edu.ar", parent_email:"tutor_choquehuanca@gmail.com" },
+    { id:9, name:"Crespo Santino", year:6, division:2, specialty:"Computación", course:"6° 2° Computación", dni:"46.234.009", email:"screspo@bue.edu.ar", parent_email:"tutor_crespo@gmail.com" },
+    { id:10, name:"Dominguez Gamarra Victoria Azul", year:6, division:2, specialty:"Computación", course:"6° 2° Computación", dni:"46.234.010", email:"vdominguez@bue.edu.ar", parent_email:"tutor_dominguez@gmail.com" },
+    { id:11, name:"Enrique Diaz Santino Adrian", year:6, division:2, specialty:"Computación", course:"6° 2° Computación", dni:"46.234.011", email:"senrique@bue.edu.ar", parent_email:"tutor_enrique@gmail.com" },
+    { id:12, name:"Escalante Adrian", year:6, division:2, specialty:"Computación", course:"6° 2° Computación", dni:"46.234.012", email:"aescalante@bue.edu.ar", parent_email:"tutor_escalante@gmail.com" },
+    { id:13, name:"Espinoza Tiziano", year:6, division:2, specialty:"Computación", course:"6° 2° Computación", dni:"46.234.013", email:"tespinoza@bue.edu.ar", parent_email:"tutor_espinoza@gmail.com" },
+    { id:14, name:"Estrada Candiano Jeriel", year:6, division:2, specialty:"Computación", course:"6° 2° Computación", dni:"46.234.014", email:"jestrada@bue.edu.ar", parent_email:"tutor_estrada@gmail.com" },
+    { id:15, name:"Galíndez Sofía Emma", year:6, division:2, specialty:"Computación", course:"6° 2° Computación", dni:"46.234.015", email:"sgalindez@bue.edu.ar", parent_email:"tutor_galindez@gmail.com" },
+    { id:16, name:"Galván Luana", year:6, division:2, specialty:"Computación", course:"6° 2° Computación", dni:"46.234.016", email:"lgalvan@bue.edu.ar", parent_email:"tutor_galvan@gmail.com" },
+    { id:17, name:"Goncalves Guerreiro Luna Morena", year:6, division:2, specialty:"Computación", course:"6° 2° Computación", dni:"46.234.017", email:"lgoncalves@bue.edu.ar", parent_email:"tutor_goncalves@gmail.com" },
+    { id:18, name:"Guinsburg Mateo", year:6, division:2, specialty:"Computación", course:"6° 2° Computación", dni:"46.234.018", email:"mguinsburg@bue.edu.ar", parent_email:"tutor_guinsburg@gmail.com" },
+    { id:19, name:"Hung Nicolás", year:6, division:2, specialty:"Computación", course:"6° 2° Computación", dni:"46.234.019", email:"nhung@bue.edu.ar", parent_email:"tutor_hung@gmail.com" },
+    { id:20, name:"Iannopollo Angeline", year:6, division:2, specialty:"Computación", course:"6° 2° Computación", dni:"46.234.020", email:"aiannopollo@bue.edu.ar", parent_email:"tutor_iannopollo@gmail.com" },
+    { id:21, name:"Igarzabal Felipe", year:6, division:2, specialty:"Computación", course:"6° 2° Computación", dni:"46.234.021", email:"figarzabal@bue.edu.ar", parent_email:"tutor_igarzabal@gmail.com" },
+    { id:22, name:"Manteiga Agustín", year:6, division:2, specialty:"Computación", course:"6° 2° Computación", dni:"46.234.022", email:"amanteiga@bue.edu.ar", parent_email:"tutor_manteiga@gmail.com" },
+    { id:23, name:"Marquez Cristhian", year:6, division:2, specialty:"Computación", course:"6° 2° Computación", dni:"46.234.023", email:"cmarquez@bue.edu.ar", parent_email:"tutor_marquez@gmail.com" },
+    { id:24, name:"Mateo Juárez Giliberti", year:6, division:2, specialty:"Computación", course:"6° 2° Computación", dni:"46.234.024", email:"mjuarez@bue.edu.ar", parent_email:"tutor_juarez@gmail.com" },
+    { id:25, name:"Mayz Valeria", year:6, division:2, specialty:"Computación", course:"6° 2° Computación", dni:"46.234.025", email:"vmayz@bue.edu.ar", parent_email:"tutor_mayz@gmail.com" },
+    { id:26, name:"Mihovilcevic Mirko", year:6, division:2, specialty:"Computación", course:"6° 2° Computación", dni:"46.234.026", email:"mmihovilcevic@bue.edu.ar", parent_email:"tutor_mihovilcevic@gmail.com" },
+    { id:27, name:"Miranda Tobías Andres", year:6, division:2, specialty:"Computación", course:"6° 2° Computación", dni:"46.234.027", email:"tmiranda@bue.edu.ar", parent_email:"tutor_miranda2@gmail.com" },
+    { id:28, name:"Morelli Uziel", year:6, division:2, specialty:"Computación", course:"6° 2° Computación", dni:"46.234.028", email:"umorelli@bue.edu.ar", parent_email:"tutor_morelli@gmail.com" },
+    { id:29, name:"Muzzi Joaquín", year:6, division:2, specialty:"Computación", course:"6° 2° Computación", dni:"46.234.029", email:"jmuzzi@bue.edu.ar", parent_email:"tutor_muzzi@gmail.com" },
+    { id:30, name:"Navarro Patricio", year:6, division:2, specialty:"Computación", course:"6° 2° Computación", dni:"46.234.030", email:"pnavarro@bue.edu.ar", parent_email:"tutor_navarro@gmail.com" },
+    { id:31, name:"Piñero Natanael", year:6, division:2, specialty:"Computación", course:"6° 2° Computación", dni:"46.234.031", email:"npinero@bue.edu.ar", parent_email:"tutor_pinero@gmail.com" },
+    { id:32, name:"Portaluppi Santino", year:6, division:2, specialty:"Computación", course:"6° 2° Computación", dni:"46.234.032", email:"sportaluppi@bue.edu.ar", parent_email:"tutor_portaluppi@gmail.com" },
+    { id:33, name:"Kohler Ramiro", year:6, division:2, specialty:"Computación", course:"6° 2° Computación", dni:"46.234.033", email:"rkohler@bue.edu.ar", parent_email:"tutor_kohler@gmail.com" },
+    { id:34, name:"Rodrigues Joaquín", year:6, division:2, specialty:"Computación", course:"6° 2° Computación", dni:"46.234.034", email:"jrodrigues@bue.edu.ar", parent_email:"tutor_rodrigues@gmail.com" },
+    { id:35, name:"Rodriguez Navarro Juan Alfonso", year:6, division:2, specialty:"Computación", course:"6° 2° Computación", dni:"46.234.035", email:"jrodriguez@bue.edu.ar", parent_email:"tutor_rodriguez@gmail.com" },
+    { id:36, name:"Salinas Felipe", year:6, division:2, specialty:"Computación", course:"6° 2° Computación", dni:"46.234.036", email:"fsalinas@bue.edu.ar", parent_email:"tutor_salinas@gmail.com" },
+    { id:37, name:"Seiberth Valentin", year:6, division:2, specialty:"Computación", course:"6° 2° Computación", dni:"46.234.037", email:"vseiberth@bue.edu.ar", parent_email:"tutor_seiberth@gmail.com" },
+    { id:38, name:"Siñani Matias", year:6, division:2, specialty:"Computación", course:"6° 2° Computación", dni:"46.234.038", email:"msinani@bue.edu.ar", parent_email:"tutor_sinani@gmail.com" },
+    { id:39, name:"Valentin Zamira", year:6, division:2, specialty:"Computación", course:"6° 2° Computación", dni:"46.234.039", email:"zvalentin@bue.edu.ar", parent_email:"tutor_valentin@gmail.com" },
+    { id:40, name:"Vivacqua Antonella", year:6, division:2, specialty:"Computación", course:"6° 2° Computación", dni:"46.234.040", email:"avivacqua@bue.edu.ar", parent_email:"tutor_vivacqua@gmail.com" },
+    { id:41, name:"Yavi Perez Kevin Lucas", year:6, division:2, specialty:"Computación", course:"6° 2° Computación", dni:"46.234.041", email:"kyavi@bue.edu.ar", parent_email:"tutor_yavi@gmail.com" }
+];
+
+let reportsDb = [
+    {
+        id:101, student_id:1,
+        description:"El estudiante se retiró del aula del taller de programación sin autorización explícita del docente a cargo, faltando a las normas de seguridad e higiene internas.",
+        issuer_name:"Ing. Carlos Gómez", issuer_role:"Profesor", issue_date:"2026-06-15",
+        issuer_signature:"FIRMADO_DIGITAL_CGOMEZ_BUE",
+        student_text:"Salí un momento al baño pero tardé porque me encontré con un preceptor que me consultó sobre unos papeles del legajo.",
+        pat_notes:"El estudiante no registra antecedentes graves este bimestre. Se dialogó sobre la importancia de avisar.",
+        council_notes:"", additional_notes:"Se conversó de manera coordinada con el equipo PAT.",
+        severity:"LEVE", other_considerations:"Advertencia verbal registrada en sistema.",
+        director_signature:"Mauro - Subregente", director_date:"2026-06-16",
+        notify_student:true, notify_parent:true, status:"Resuelto",
+        history:[
+            {action:"CREACIÓN", date:"2026-06-15 08:00", actor:"Ing. Carlos Gómez", desc:"Informe creado por el docente. Retiro no autorizado del aula."},
+            {action:"REVISIÓN", date:"2026-06-16 10:00", actor:"Mauro - Subregente", desc:"Informe revisado. Dictamen: Leve. Descargo del alumno aceptado."}
+        ]
+    },
+    {
+        id:102, student_id:2,
+        description:"Se constata altercado verbal subido de tono con otra compañera dentro del buffet institucional durante el horario del recreo central.",
+        issuer_name:"Lucía Martínez", issuer_role:"Preceptor", issue_date:"2026-06-17",
+        issuer_signature:"FIRMADO_DIGITAL_LMARTINEZ_BUE",
+        student_text:"", pat_notes:"", council_notes:"", additional_notes:"",
+        severity:"SUSPENSO", other_considerations:"",
+        director_signature:"No Firmado", director_date:"",
+        notify_student:false, notify_parent:false, status:"Pendiente",
+        history:[
+            {action:"CREACIÓN", date:"2026-06-17 09:30", actor:"Lucía Martínez", desc:"Informe creado. Altercado verbal en buffet durante recreo."}
+        ]
+    },
+    {
+        id:103, student_id:1,
+        description:"Uso de teléfono celular durante el horario de clase en reiteradas ocasiones pese a advertencias previas del docente.",
+        issuer_name:"Prof. Ana Rodríguez", issuer_role:"Profesor", issue_date:"2026-05-20",
+        issuer_signature:"FIRMADO_DIGITAL_ARODRIGUEZ_BUE",
+        student_text:"Estaba usando el celular para buscar información del trabajo práctico.", 
+        pat_notes:"Segundo informe del alumno. Se recomienda seguimiento.", council_notes:"",
+        additional_notes:"", severity:"GRAVE", other_considerations:"Citación a firma presencial.",
+        director_signature:"Mauro - Subregente", director_date:"2026-05-22",
+        notify_student:true, notify_parent:true, status:"Resuelto",
+        history:[
+            {action:"CREACIÓN", date:"2026-05-20 11:00", actor:"Prof. Ana Rodríguez", desc:"Informe creado. Uso reiterado de celular en clase."},
+            {action:"REVISIÓN", date:"2026-05-22 14:00", actor:"Mauro - Subregente", desc:"Revisado. Dictamen: Grave. Citación a firma presencial acordada."}
+        ]
+    },
+    {
+        id:104, student_id:3,
+        description:"El alumno presentó trabajo práctico copiado de internet sin citar fuentes, con evidencia de plagio comprobada por la plataforma institucional.",
+        issuer_name:"Prof. Roberto Sánchez", issuer_role:"Profesor", issue_date:"2026-04-10",
+        issuer_signature:"FIRMADO_DIGITAL_RSANCHEZ_BUE",
+        student_text:"", pat_notes:"", council_notes:"",
+        additional_notes:"Se requiere documentación adicional del docente.",
+        severity:"GRAVE", other_considerations:"",
+        director_signature:"No Firmado", director_date:"",
+        notify_student:false, notify_parent:false, status:"Anulado",
+        history:[
+            {action:"CREACIÓN", date:"2026-04-10 08:00", actor:"Prof. Roberto Sánchez", desc:"Informe creado. Plagio en trabajo práctico."},
+            {action:"REVISIÓN", date:"2026-04-12 10:00", actor:"Mauro - Subregente", desc:"Informe revisado. Se detectaron inconsistencias en la carga."},
+            {action:"ANULADO", date:"2026-04-12 15:00", actor:"Mauro - Subregente", desc:"Informe anulado. Se requiere presentar pruebas adicionales. El informe original carece de evidencia fotográfica."},
+            {action:"OBSERVACIÓN", date:"2026-04-13 09:00", actor:"Mauro - Subregente", desc:"Se solicitó al docente completar la documentación para una nueva evaluación."}
+        ]
+    }
+];
+
+
+let currentRole = "Profesor";
+let currentInformesTab = "todos";
+let currentAlumnoId = null;
+
+// ══════════════════════════════════════════════
+//  INIT
+// ══════════════════════════════════════════════
+window.addEventListener('DOMContentLoaded', () => {
+    initFormSelectors();
+    changeSimulationRole();
+    renderInformesList();
+    renderAlumnosList();
+    updateInformesTabs();
+    document.getElementById('form_issue_date').value = new Date().toISOString().split('T')[0];
+});
+
+// ══════════════════════════════════════════════
+//  NAVIGATION
+// ══════════════════════════════════════════════
+function showSection(name) {
+    document.querySelectorAll('.app-section').forEach(s => s.classList.remove('visible'));
+    document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+    document.getElementById('section-' + name).classList.add('visible');
+    document.getElementById('nav-' + name).classList.add('active');
+    // hide console only in alumnos detail
+    document.getElementById('console-wrapper').style.display = name === 'ajustes' ? 'none' : 'block';
+}
+
+// ══════════════════════════════════════════════
+//  ROLE
+// ══════════════════════════════════════════════
+function changeSimulationRole() {
+    currentRole = document.getElementById('roleSelector').value;
+    const hints = {
+        'Profesor':'Puede crear y editar campos de origen (1, 2, 3) y observaciones.',
+        'Alumno':'Solo puede editar su descargo (sección 4).',
+        'Regente':'Permisos totales de gestión directiva.',
+        'Tutor':'Solo puede confirmar notificaciones (sección 8).',
+        'PAT':'Consulta pedagógica y notas en sección de consejos (5).',
+        'Secretaria':'Solo lectura completa del documento.'
+    };
+    document.getElementById('rolePermissionsHint').textContent = hints[currentRole] || '';
+    pushLog(`[PERMISOS] Rol simulado cambiado a: ${currentRole}.`);
+}
+
+// ══════════════════════════════════════════════
+//  FORM SELECTORS
+// ══════════════════════════════════════════════
+function initFormSelectors() {
+    const yearSelect = document.getElementById('filter_year');
+    yearSelect.innerHTML = '';
+    for(let i=1;i<=6;i++){
+        const opt = document.createElement('option');
+        opt.value = i; opt.textContent = `${i}° Año`;
+        if(i===6) opt.selected = true;
+        yearSelect.appendChild(opt);
+    }
+    const divSelect = document.getElementById('filter_division');
+    divSelect.innerHTML = '';
+    for(let i=1;i<=9;i++){
+        const opt = document.createElement('option');
+        opt.value = i; opt.textContent = `${i}° Div`;
+        if(i===2) opt.selected = true;
+        divSelect.appendChild(opt);
+    }
+    updateStudentSelector();
+}
+
+function updateStudentSelector() {
+    const y = parseInt(document.getElementById('filter_year').value);
+    const d = parseInt(document.getElementById('filter_division').value);
+    const sp = document.getElementById('filter_specialty').value;
+    const sel = document.getElementById('form_student_id');
+    sel.innerHTML = '';
+    const filtered = studentsDb.filter(s => s.year===y && s.division===d && s.specialty===sp);
+    if(filtered.length===0){
+        sel.innerHTML = '<option value="">-- No hay alumnos --</option>';
+        ['form_student_course','form_student_dni','form_student_email'].forEach(id => document.getElementById(id).value = '');
+    } else {
+        filtered.forEach(s => {
+            const opt = document.createElement('option');
+            opt.value = s.id; opt.textContent = s.name;
+            sel.appendChild(opt);
+        });
+        syncStudentData();
+    }
+}
+
+function syncStudentData() {
+    const id = document.getElementById('form_student_id').value;
+    const s = studentsDb.find(s => s.id == id);
+    if(s){
+        document.getElementById('form_student_course').value = s.course;
+        document.getElementById('form_student_dni').value = s.dni;
+        document.getElementById('form_student_email').value = s.email;
+    }
+}
+
+function filterStudentSearch() {
+    const q = document.getElementById('studentSearchInput').value.trim().toLowerCase();
+    const res = document.getElementById('studentSearchResults');
+    res.innerHTML = '';
+    if(!q){ res.style.display='none'; return; }
+    const qd = q.replace(/\D/g,'');
+    const matches = studentsDb.filter(s => {
+        return s.name.toLowerCase().includes(q) || (qd && s.dni.replace(/\D/g,'').includes(qd));
+    }).slice(0,10);
+    if(matches.length===0){
+        res.innerHTML = '<div style="padding:10px;font-size:0.83rem;color:#64748b;">Sin resultados.</div>';
+    } else {
+        matches.forEach(st => {
+            const div = document.createElement('div');
+            div.className = 'report-item';
+            div.style.cssText = 'margin:0;border-radius:0;border-left:none;border-right:none;border-top:none;';
+            div.onclick = () => selectStudentFromSearch(st.id);
+            div.innerHTML = `<div style="font-weight:700;">${st.name}</div><div style="font-size:0.78rem;color:#64748b;">${st.course} — DNI: ${st.dni}</div>`;
+            res.appendChild(div);
+        });
+    }
+    res.style.display = 'block';
+}
+
+function selectStudentFromSearch(id) {
+    const s = studentsDb.find(s => s.id===id);
+    if(!s) return;
+    document.getElementById('filter_year').value = s.year;
+    document.getElementById('filter_division').value = s.division;
+    document.getElementById('filter_specialty').value = s.specialty;
+    updateStudentSelector();
+    document.getElementById('form_student_id').value = s.id;
+    syncStudentData();
+    document.getElementById('studentSearchInput').value = '';
+    document.getElementById('studentSearchResults').style.display = 'none';
+    pushLog(`[BÚSQUEDA] Alumno "${s.name}" localizado vía buscador rápido.`);
+}
+
+// ══════════════════════════════════════════════
+//  MODAL: REPORT FORM
+// ══════════════════════════════════════════════
+function openNewReportModal() {
+    document.getElementById('modal-informe-title').textContent = 'Nuevo Informe';
+    document.getElementById('edit-report-id').value = '';
+    document.getElementById('convivenciaForm').reset();
+    document.getElementById('form_issue_date').value = new Date().toISOString().split('T')[0];
+    document.getElementById('form_issuer_signature').value = 'Pendiente de guardado';
+    document.getElementById('form_director_signature').value = 'No Firmado';
+    initFormSelectors();
+    applyRolePermissions();
+    updateModalWorkflow(null);
+    document.getElementById('modal-role-hint').textContent = `Rol activo: ${currentRole}`;
+    document.getElementById('modal-informe').classList.add('open');
+}
+
+function openEditReportModal(id) {
+    const rep = reportsDb.find(r => r.id===id);
+    if(!rep) return;
+    document.getElementById('modal-informe-title').textContent = `Editar Informe #${id}`;
+    document.getElementById('edit-report-id').value = id;
+    
+    // Load student
+    const s = studentsDb.find(s => s.id===rep.student_id);
+    if(s){
+        document.getElementById('filter_year').value = s.year;
+        document.getElementById('filter_division').value = s.division;
+        document.getElementById('filter_specialty').value = s.specialty;
+        updateStudentSelector();
+        document.getElementById('form_student_id').value = rep.student_id;
+    }
+    
+    document.getElementById('form_description').value = rep.description;
+    document.getElementById('form_issuer_name').value = rep.issuer_name;
+    document.getElementById('form_issuer_role').value = rep.issuer_role;
+    document.getElementById('form_issue_date').value = rep.issue_date;
+    document.getElementById('form_issuer_signature').value = rep.issuer_signature || 'Pendiente';
+    document.getElementById('form_student_text').value = rep.student_text;
+    document.getElementById('form_pat_notes').value = rep.pat_notes;
+    document.getElementById('form_council_notes').value = rep.council_notes;
+    document.getElementById('form_additional_notes').value = rep.additional_notes;
+    document.getElementById('rad_leve').checked = rep.severity==='LEVE';
+    document.getElementById('rad_grave').checked = rep.severity==='GRAVE';
+    document.getElementById('rad_muygrave').checked = rep.severity==='MUY GRAVE';
+    document.getElementById('rad_suspenso').checked = rep.severity==='SUSPENSO';
+    document.getElementById('form_other_considerations').value = rep.other_considerations;
+    document.getElementById('form_director_signature').value = rep.director_signature || 'No Firmado';
+    document.getElementById('form_director_date').value = rep.director_date;
+    document.getElementById('chk_notify_student').checked = rep.notify_student;
+    document.getElementById('chk_notify_parent').checked = rep.notify_parent;
+    
+    applyRolePermissions();
+    updateModalWorkflow(rep);
+    document.getElementById('modal-role-hint').textContent = `Rol activo: ${currentRole}`;
+    document.getElementById('modal-informe').classList.add('open');
+}
+
+function closeReportModal() {
+    document.getElementById('modal-informe').classList.remove('open');
+}
+
+function applyRolePermissions() {
+    const form = document.getElementById('convivenciaForm');
+    const allInputs = form.querySelectorAll('input, select, textarea');
+
+    // Always start: enable all
+    allInputs.forEach(el => el.removeAttribute('disabled'));
+
+    // Fields that are ALWAYS readonly (system-generated)
+    const alwaysReadonly = ['form_student_course','form_student_dni','form_student_email','form_issuer_signature','form_director_signature'];
+    alwaysReadonly.forEach(id => document.getElementById(id).setAttribute('disabled','true'));
+
+    // Fields by section
+    const sectionFields = {
+        sec123: ['filter_year','filter_division','filter_specialty','form_student_id','studentSearchInput','form_description','form_issuer_name','form_issuer_role','form_issue_date','form_additional_notes'],
+        sec4:   ['form_student_text'],
+        sec5:   ['form_pat_notes','form_council_notes'],
+        sec7:   ['rad_leve','rad_grave','rad_muygrave','rad_suspenso','form_other_considerations','form_director_date'],
+        sec8:   ['chk_notify_student','chk_notify_parent']
+    };
+
+    function disableSections(sections) {
+        sections.forEach(sec => {
+            (sectionFields[sec]||[]).forEach(id => {
+                const el = document.getElementById(id);
+                if(el) el.setAttribute('disabled','true');
+            });
+        });
+    }
+
+    if(currentRole === 'Profesor') {
+        // Can edit sec 1,2,3,6 only — block 4,5,7,8
+        disableSections(['sec4','sec5','sec7','sec8']);
+    } else if(currentRole === 'Alumno') {
+        // Only descargo (sec4)
+        allInputs.forEach(el => el.setAttribute('disabled','true'));
+        const el = document.getElementById('form_student_text');
+        if(el) el.removeAttribute('disabled');
+    } else if(currentRole === 'Tutor') {
+        // Only parent notification checkbox
+        allInputs.forEach(el => el.setAttribute('disabled','true'));
+        const el = document.getElementById('chk_notify_parent');
+        if(el) el.removeAttribute('disabled');
+    } else if(currentRole === 'PAT') {
+        // Only PAT notes in sec5
+        allInputs.forEach(el => el.setAttribute('disabled','true'));
+        const el = document.getElementById('form_pat_notes');
+        if(el) el.removeAttribute('disabled');
+    } else if(currentRole === 'Secretaria') {
+        // Read-only everything
+        allInputs.forEach(el => el.setAttribute('disabled','true'));
+    }
+    // Regente: full access (no restrictions beyond always-readonly)
+
+    // Visual feedback: add disabled overlay style to locked sections
+    const roleBlocked = {
+        'Profesor': ['block_student_statement','block_councils','block_dictum','block_notifications'],
+        'Alumno':   ['block_councils','block_dictum','block_notifications'],
+        'PAT':      ['block_student_statement','block_dictum','block_notifications'],
+        'Tutor':    ['block_student_statement','block_councils','block_dictum'],
+        'Secretaria': ['block_student_statement','block_councils','block_dictum','block_notifications'],
+    };
+    // Reset visual
+    ['block_student_statement','block_councils','block_dictum','block_notifications'].forEach(id => {
+        const el = document.getElementById(id);
+        if(el){ el.style.opacity=''; el.style.pointerEvents=''; el.style.position=''; }
+    });
+    (roleBlocked[currentRole]||[]).forEach(id => {
+        const el = document.getElementById(id);
+        if(el){ el.style.opacity='0.45'; el.style.pointerEvents='none'; }
+    });
+}
+
+function resetForm() {
+    const id = document.getElementById('edit-report-id').value;
+    if(id) openEditReportModal(parseInt(id));
+    else openNewReportModal();
+}
+
+function updateModalWorkflow(rep) {
+    for(let i=1;i<=5;i++) document.getElementById(`mws-${i}`).className='workflow-step';
+    document.getElementById('mws-1').className='workflow-step completed';
+    if(!rep) return;
+    if(rep.student_text.trim().length>0) document.getElementById('mws-2').className='workflow-step completed';
+    else { document.getElementById('mws-2').className='workflow-step current'; return; }
+    if(rep.pat_notes.trim().length>0||rep.council_notes.trim().length>0) document.getElementById('mws-3').className='workflow-step completed';
+    else { document.getElementById('mws-3').className='workflow-step current'; return; }
+    if(rep.director_signature&&rep.director_signature!=='No Firmado') document.getElementById('mws-4').className='workflow-step completed';
+    else { document.getElementById('mws-4').className='workflow-step current'; return; }
+    if(rep.notify_student&&rep.notify_parent) document.getElementById('mws-5').className='workflow-step completed';
+    else document.getElementById('mws-5').className='workflow-step current';
+}
+
+function handleFormSubmit(e) {
+    e.preventDefault();
+    const editId = document.getElementById('edit-report-id').value;
+    let rep;
+    
+    if(editId) {
+        rep = reportsDb.find(r => r.id===parseInt(editId));
+    } else {
+        rep = {
+            id: Date.now() % 100000 + 200,
+            history: []
+        };
+        reportsDb.unshift(rep);
+    }
+    
+    if(currentRole==='Profesor'||currentRole==='Regente'){
+        rep.student_id = parseInt(document.getElementById('form_student_id').value);
+        rep.description = document.getElementById('form_description').value;
+        rep.issuer_name = document.getElementById('form_issuer_name').value;
+        rep.issuer_role = document.getElementById('form_issuer_role').value;
+        rep.issue_date = document.getElementById('form_issue_date').value;
+        rep.issuer_signature = 'FIRMADO_DIGITAL_' + rep.issuer_name.replace(/\s+/g,'').toUpperCase() + '_BUE';
+        rep.additional_notes = document.getElementById('form_additional_notes').value;
+        if(!editId) {
+            rep.student_text=''; rep.pat_notes=''; rep.council_notes='';
+            rep.severity='SUSPENSO'; rep.other_considerations='';
+            rep.director_signature='No Firmado'; rep.director_date='';
+            rep.notify_student=false; rep.notify_parent=false; rep.status='Pendiente';
+            rep.history.push({action:'CREACIÓN', date:new Date().toLocaleString('es-AR'), actor:rep.issuer_name, desc:rep.description});
+        }
+    }
+    if(currentRole==='Alumno'||currentRole==='Regente'){
+        rep.student_text = document.getElementById('form_student_text').value;
+    }
+    if(currentRole==='PAT'||currentRole==='Regente'){
+        rep.pat_notes = document.getElementById('form_pat_notes').value;
+    }
+    if(currentRole==='Regente'){
+        rep.council_notes = document.getElementById('form_council_notes').value;
+        if(document.getElementById('rad_leve').checked) rep.severity='LEVE';
+        else if(document.getElementById('rad_grave').checked) rep.severity='GRAVE';
+        else if(document.getElementById('rad_muygrave').checked) rep.severity='MUY GRAVE';
+        else rep.severity='SUSPENSO';
+        rep.other_considerations = document.getElementById('form_other_considerations').value;
+        rep.director_date = document.getElementById('form_director_date').value;
+        if(rep.director_date){
+            rep.director_signature = 'FIRMADO_AUTORIDAD_REGENTE_BUE';
+            rep.status = 'Resuelto';
+            rep.history.push({action:'REVISIÓN', date:new Date().toLocaleString('es-AR'), actor:'Regente', desc:`Dictamen: ${rep.severity}. ${rep.other_considerations||''}`});
+        }
+        rep.notify_student = document.getElementById('chk_notify_student').checked;
+        rep.notify_parent = document.getElementById('chk_notify_parent').checked;
+    }
+    if(currentRole==='Tutor'){
+        rep.notify_parent = document.getElementById('chk_notify_parent').checked;
+    }
+    
+    renderInformesList();
+    updateInformesTabs();
+    renderAlumnosList();
+    closeReportModal();
+    showToast('Informe guardado con éxito.');
+    pushLog(`[SQL] UPDATE/INSERT informes WHERE id=${rep.id} -- OK`);
+}
+
+// ══════════════════════════════════════════════
+//  INFORMES LIST
+// ══════════════════════════════════════════════
+function setInformesTab(tab) {
+    currentInformesTab = tab;
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    document.getElementById('tab-' + tab).classList.add('active');
+    renderInformesList();
+}
+
+function updateInformesTabs() {
+    const counts = {todos:reportsDb.length, pendiente:0, resuelto:0, anulado:0};
+    reportsDb.forEach(r => {
+        const st = (r.status||'').toLowerCase();
+        if(st==='pendiente') counts.pendiente++;
+        else if(st==='resuelto') counts.resuelto++;
+        else if(st==='anulado') counts.anulado++;
+    });
+    Object.entries(counts).forEach(([k,v]) => {
+        const el = document.getElementById('cnt-'+k);
+        if(el) el.textContent = v;
+    });
+
+    // Panel general de estadísticas (no afecta la lógica de informes)
+    const kpiOverview = document.getElementById('informes-kpi-overview');
+    if(kpiOverview){
+        kpiOverview.innerHTML = `
+            <div class="kpi-card kpi-total"><div class="kpi-value">${counts.todos}</div><div class="kpi-label">Total de Informes</div></div>
+            <div class="kpi-card kpi-pendiente"><div class="kpi-value">${counts.pendiente}</div><div class="kpi-label">Pendientes</div></div>
+            <div class="kpi-card kpi-resuelto"><div class="kpi-value">${counts.resuelto}</div><div class="kpi-label">Resueltos</div></div>
+            <div class="kpi-card kpi-anulado"><div class="kpi-value">${counts.anulado}</div><div class="kpi-label">Anulados</div></div>
+        `;
+    }
+}
+
+function renderInformesList() {
+    const container = document.getElementById('informes-list');
+    const q = (document.getElementById('filtro-busqueda')?.value||'').toLowerCase();
+    const grav = document.getElementById('filtro-gravedad')?.value||'';
+    const emisor = (document.getElementById('filtro-emisor')?.value||'').toLowerCase();
+    
+    let filtered = reportsDb.filter(rep => {
+        const s = studentsDb.find(s => s.id===rep.student_id);
+        const nameMatch = s && (s.name.toLowerCase().includes(q) || s.dni.includes(q));
+        const gravMatch = !grav || rep.severity===grav;
+        const emisorMatch = !emisor || (rep.issuer_name||'').toLowerCase().includes(emisor);
+        const tabMatch = currentInformesTab==='todos' || (rep.status||'').toLowerCase()===currentInformesTab;
+        return nameMatch && gravMatch && emisorMatch && tabMatch;
+    });
+    
+    if(filtered.length===0){
+        container.innerHTML = '<div class="empty-state"><div class="empty-icon">📋</div><p>No se encontraron informes</p></div>';
+        return;
+    }
+    
+    container.innerHTML = filtered.map(rep => {
+        const s = studentsDb.find(s => s.id===rep.student_id);
+        const sev = rep.severity||'SUSPENSO';
+        const sevClass = {LEVE:'badge-leve',GRAVE:'badge-grave','MUY GRAVE':'badge-muygrave',SUSPENSO:'badge-suspenso'}[sev]||'badge-suspenso';
+        const sevLabel = {LEVE:'1° Instancia - Leve',GRAVE:'2° Instancia - Grave','MUY GRAVE':'3° Instancia - Muy Grave',SUSPENSO:'Advertencia'}[sev]||sev;
+        const statusClass = {Resuelto:'badge-resuelto',Pendiente:'badge-pendiente',Anulado:'badge-anulado'}[rep.status]||'badge-pendiente';
+        const histClass = {LEVE:'leve',GRAVE:'grave','MUY GRAVE':'muy_grave',SUSPENSO:'suspenso'}[sev]||'suspenso';
+        return `
+        <div class="report-history-item ${histClass}" style="margin-bottom:10px;">
+            <div class="report-history-item-header">
+                <div>
+                    <span style="font-size:0.72rem;color:#64748b;">ID #${rep.id} · ${rep.issue_date}</span>
+                    <h5>${s?s.name:'Alumno Desconocido'}</h5>
+                    <p style="margin-top:2px;">${s?s.course:''}</p>
+                </div>
+                <div style="display:flex;flex-direction:column;align-items:flex-end;gap:4px;">
+                    <span class="badge ${statusClass}">${rep.status||'Pendiente'}</span>
+                    <span class="badge ${sevClass}">${sevLabel}</span>
+                </div>
+            </div>
+            <p style="font-size:0.83rem;color:#475569;margin:6px 0;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;">${rep.description}</p>
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-top:8px;">
+                <span style="font-size:0.75rem;color:#94a3b8;">Emisor: ${rep.issuer_name||'—'}</span>
+                <div style="display:flex;gap:6px;">
+                    <button class="btn btn-secondary btn-sm" onclick="openDetailModal(${rep.id})">Ver detalle</button>
+                    <button class="btn btn-primary btn-sm" onclick="openEditReportModal(${rep.id})">Editar</button>
+                    <button class="btn btn-pdf btn-sm" onclick="downloadPDF(${rep.id})">⬇ PDF</button>
+                </div>
+            </div>
+        </div>`;
+    }).join('');
+    updateInformesTabs();
+}
+
+// ══════════════════════════════════════════════
+//  MODAL: DETAIL
+// ══════════════════════════════════════════════
+function openDetailModal(id) {
+    const rep = reportsDb.find(r => r.id===id);
+    if(!rep) return;
+    const s = studentsDb.find(s => s.id===rep.student_id);
+    const sev = rep.severity||'SUSPENSO';
+    const sevLabel = {LEVE:'1° Instancia - Leve',GRAVE:'2° Instancia - Grave','MUY GRAVE':'3° Instancia - Muy Grave',SUSPENSO:'Advertencia'}[sev]||sev;
+    const sevClass = {LEVE:'badge-leve',GRAVE:'badge-grave','MUY GRAVE':'badge-muygrave',SUSPENSO:'badge-suspenso'}[sev]||'badge-suspenso';
+
+    const timelineHtml = ''; // removed per design update
+
+    const sevLabelFull = {LEVE:'1ª Instancia — Leve',GRAVE:'2ª Instancia — Grave','MUY GRAVE':'3ª Instancia — Muy Grave',SUSPENSO:'Advertencia'}[sev]||sev;
+
+    document.getElementById('modal-detalle-body').innerHTML = `
+        <div class="modal-student-header">
+            <div class="modal-avatar">${getInitials(s?s.name:'?')}</div>
+            <div class="modal-student-info">
+                <h4>${s?s.name:'Alumno Desconocido'}</h4>
+                <p>${s?s.course:''} &nbsp;·&nbsp; DNI: ${s?s.dni:''}</p>
+            </div>
+        </div>
+
+        <div class="modal-badges-row">
+            <span class="badge ${sevClass}">${sevLabelFull}</span>
+            <span class="badge ${rep.status==='Resuelto'?'badge-resuelto':rep.status==='Anulado'?'badge-anulado':'badge-pendiente'}">${rep.status||'Pendiente'}</span>
+        </div>
+
+        <div class="modal-meta-grid">
+            <div class="modal-meta-cell">
+                <div class="meta-label">Número de informe</div>
+                <div class="meta-val">#${rep.id}</div>
+            </div>
+            <div class="modal-meta-cell">
+                <div class="meta-label">Fecha de emisión</div>
+                <div class="meta-val">${rep.issue_date}</div>
+            </div>
+            <div class="modal-meta-cell">
+                <div class="meta-label">Emisor</div>
+                <div class="meta-val">${rep.issuer_name||'—'}</div>
+            </div>
+            <div class="modal-meta-cell">
+                <div class="meta-label">Cargo</div>
+                <div class="meta-val">${rep.issuer_role||'—'}</div>
+            </div>
+        </div>
+
+        <div class="modal-section-title">Descripción del hecho</div>
+        <div class="modal-field-box">${rep.description}</div>
+
+        ${rep.student_text ? `
+        <div class="modal-section-title">Descargo del alumno/a</div>
+        <div class="modal-field-box student-text">${rep.student_text}</div>
+        ` : ''}
+
+        ${(rep.pat_notes||rep.council_notes) ? `
+        <div class="modal-section-title">Notas institucionales</div>
+        ${rep.pat_notes ? `<div class="modal-field-box" style="margin-bottom:8px;"><strong style="font-size:0.75rem;color:#64748b;display:block;margin-bottom:4px;">PAT / Consejo de Aula</strong>${rep.pat_notes}</div>` : ''}
+        ${rep.council_notes ? `<div class="modal-field-box"><strong style="font-size:0.75rem;color:#64748b;display:block;margin-bottom:4px;">Consejo de Convivencia</strong>${rep.council_notes}</div>` : ''}
+        ` : ''}
+
+        ${rep.other_considerations ? `
+        <div class="modal-section-title">Medida pedagógica adoptada</div>
+        <div class="modal-field-box">${rep.other_considerations}</div>
+        ` : ''}
+
+        ${rep.status==='Anulado' ? `
+        <div class="modal-section-title">Motivo de anulación</div>
+        <div class="modal-field-box anulado">${(rep.history||[]).find(h=>h.action==='ANULADO')?.desc||'—'}</div>
+        ` : ''}
+
+        ${rep.director_signature && rep.director_signature!=='No Firmado' ? `
+        <div class="modal-meta-grid" style="margin-top:14px;">
+            <div class="modal-meta-cell">
+                <div class="meta-label">Firmado por autoridad</div>
+                <div class="meta-val">${rep.director_signature}</div>
+            </div>
+            <div class="modal-meta-cell">
+                <div class="meta-label">Fecha del dictamen</div>
+                <div class="meta-val">${rep.director_date||'—'}</div>
+            </div>
+        </div>
+        ` : ''}
+    `;
+    
+    document.getElementById('modal-detalle-footer').innerHTML = `
+        <button class="btn btn-secondary" onclick="closeDetailModal()">Cerrar</button>
+        <button class="btn btn-primary" onclick="closeDetailModal();openEditReportModal(${id})">Editar Informe</button>
+        <button class="btn btn-pdf" onclick="downloadPDF(${id})">⬇ Descargar PDF</button>
+    `;
+    document.getElementById('modal-detalle').classList.add('open');
+}
+
+function closeDetailModal() {
+    document.getElementById('modal-detalle').classList.remove('open');
+}
+
+// ══════════════════════════════════════════════
+//  PDF DOWNLOAD — jsPDF real file
+// ══════════════════════════════════════════════
+function downloadPDF(id) {
+    const rep = reportsDb.find(r => r.id===id);
+    if(!rep){ showToast('Informe no encontrado.'); return; }
+    const s = studentsDb.find(s => s.id===rep.student_id);
+
+    const { jsPDF } = window.jspdf;
+    const doc = new jsPDF({ orientation:'portrait', unit:'mm', format:'a4' });
+
+    const PW = 210, PH = 297;
+    const ML = 14, MR = 14, MT = 0;
+    const CW = PW - ML - MR; // content width = 182mm
+    const pageBottom = PH - 16;
+
+    // ── helpers ──────────────────────────────
+    let curY = MT;
+
+    function checkPage(needed) {
+        if(curY + needed > pageBottom){ doc.addPage(); curY = 14; }
+    }
+
+    function drawHeader() {
+        // Blue bar
+        doc.setFillColor(30,58,138);
+        doc.rect(0, 0, PW, 28, 'F');
+        doc.setTextColor(255,255,255);
+        doc.setFont('helvetica','bold');
+        doc.setFontSize(11);
+        doc.text('Sistema de Convivencia Escolar', ML, 10);
+        doc.setFont('helvetica','normal');
+        doc.setFontSize(8);
+        doc.setTextColor(147,197,253);
+        doc.text('Escuela Tecnica N-35 Ing. Eduardo Latzina  |  Ministerio de Educacion CABA', ML, 16);
+        doc.setTextColor(255,255,255);
+        doc.setFont('helvetica','bold');
+        doc.setFontSize(10);
+        doc.text(`Informe #${rep.id}`, PW-MR, 10, {align:'right'});
+        doc.setFont('helvetica','normal');
+        doc.setFontSize(8);
+        doc.setTextColor(147,197,253);
+        doc.text(rep.issue_date||'', PW-MR, 16, {align:'right'});
+        curY = 34;
+    }
+
+    function drawSectionTitle(title) {
+        checkPage(12);
+        doc.setFillColor(241,245,249);
+        doc.roundedRect(ML, curY, CW, 7, 1, 1, 'F');
+        doc.setDrawColor(203,213,225);
+        doc.roundedRect(ML, curY, CW, 7, 1, 1, 'S');
+        doc.setFont('helvetica','bold');
+        doc.setFontSize(8.5);
+        doc.setTextColor(30,58,138);
+        doc.text(title, ML+3, curY+4.8);
+        curY += 10;
+    }
+
+    function drawField(label, value, x, y, w) {
+        doc.setFont('helvetica','bold');
+        doc.setFontSize(7);
+        doc.setTextColor(100,116,139);
+        doc.text(label.toUpperCase(), x, y);
+        doc.setFont('helvetica','normal');
+        doc.setFontSize(9);
+        doc.setTextColor(15,23,42);
+        const lines = doc.splitTextToSize(value||'—', w);
+        doc.text(lines, x, y+4);
+        return y + 4 + lines.length * 4.5;
+    }
+
+    function drawTwoFields(l1, v1, l2, v2) {
+        checkPage(16);
+        const half = (CW-6)/2;
+        const y1 = drawField(l1, v1, ML, curY, half);
+        const y2 = drawField(l2, v2, ML+half+6, curY, half);
+        curY = Math.max(y1,y2) + 3;
+    }
+
+    function drawFullField(label, value) {
+        const lines = doc.splitTextToSize(value||'—', CW);
+        checkPage(8 + lines.length*4.5);
+        drawField(label, value, ML, curY, CW);
+        curY += 4 + lines.length*4.5 + 3;
+    }
+
+    function drawDivider() {
+        checkPage(4);
+        doc.setDrawColor(226,232,240);
+        doc.line(ML, curY, ML+CW, curY);
+        curY += 4;
+    }
+
+    const sev = rep.severity||'SUSPENSO';
+    const sevLabel = {LEVE:'1a Instancia - LEVE',GRAVE:'2a Instancia - GRAVE','MUY GRAVE':'3a Instancia - MUY GRAVE',SUSPENSO:'Advertencia (SUSPENSO)'}[sev]||sev;
+
+    // ── PAGE 1 ────────────────────────────────
+    drawHeader();
+
+    // Status badge
+    const statusColors = {Resuelto:[16,185,129],Pendiente:[245,158,11],Anulado:[239,68,68]};
+    const sc = statusColors[rep.status]||[100,116,139];
+    doc.setFillColor(...sc);
+    doc.roundedRect(ML, curY, 30, 6, 1, 1, 'F');
+    doc.setFont('helvetica','bold');
+    doc.setFontSize(7.5);
+    doc.setTextColor(255,255,255);
+    doc.text(rep.status||'Pendiente', ML+15, curY+4.2, {align:'center'});
+    
+    const sevColors = {LEVE:[217,119,6],GRAVE:[220,38,38],MUYGRAVE:[219,14,77,112],SUSPENSO:[100,116,139]};
+    doc.setFillColor(248,250,252);
+    doc.setDrawColor(203,213,225);
+    doc.roundedRect(ML+33, curY, 60, 6, 1, 1, 'FD');
+    doc.setTextColor(30,58,138);
+    doc.text(sevLabel, ML+63, curY+4.2, {align:'center'});
+    curY += 10;
+
+    // Section 1
+    drawSectionTitle('1. Identificacion del Alumno');
+    drawTwoFields('Nombre completo', s?s.name:'—', 'DNI / Legajo', s?s.dni:'—');
+    drawTwoFields('Curso', s?s.course:'—', 'Email institucional', s?s.email:'—');
+
+    // Section 2
+    drawSectionTitle('2. Descripcion del Hecho');
+    drawFullField('Conducta observada', rep.description);
+
+    // Section 3
+    drawSectionTitle('3. Emisor de la Solicitud');
+    drawTwoFields('Docente / Emisor', rep.issuer_name||'—', 'Cargo / Funcion', rep.issuer_role||'—');
+    drawTwoFields('Fecha de emision', rep.issue_date||'—', 'Firma digital', rep.issuer_signature||'Pendiente');
+
+    // Section 4
+    drawSectionTitle('4. Descargo del Alumno/a');
+    drawFullField('Testimonio del estudiante', rep.student_text||'Sin descargo registrado.');
+
+    // Section 5
+    drawSectionTitle('5. Consejos Colegiados e Intervencion PAT');
+    drawFullField('Notas PAT / Consejo de Aula', rep.pat_notes||'—');
+    drawFullField('Consejo de Convivencia Institucional', rep.council_notes||'—');
+
+    // Section 6
+    drawSectionTitle('6. Observaciones Adicionales');
+    drawFullField('Notas de autoridades', rep.additional_notes||'—');
+
+    // Section 7
+    drawSectionTitle('7. Clasificacion y Dictamen Final');
+    drawTwoFields('Gravedad dictaminada', sevLabel, 'Medida pedagogica adoptada', rep.other_considerations||'—');
+    drawTwoFields('Firma de autoridad', rep.director_signature||'No Firmado', 'Fecha del dictamen', rep.director_date||'—');
+
+    // Section 8
+    drawSectionTitle('8. Notificaciones');
+    drawTwoFields('Alumno notificado', rep.notify_student?'SI':'NO', 'Padre/Tutor notificado', rep.notify_parent?'SI':'NO');
+
+    // Historial
+    if((rep.history||[]).length > 0) {
+        drawSectionTitle('Historial de Movimientos');
+        rep.history.forEach(h => {
+            checkPage(14);
+            doc.setFont('helvetica','bold');
+            doc.setFontSize(7.5);
+            doc.setTextColor(30,58,138);
+            doc.text(`[${h.action}]  ${h.date}  —  ${h.actor}`, ML, curY);
+            curY += 4;
+            doc.setFont('helvetica','normal');
+            doc.setFontSize(8.5);
+            doc.setTextColor(51,65,85);
+            const lines = doc.splitTextToSize(h.desc, CW-4);
+            doc.text(lines, ML+2, curY);
+            curY += lines.length*4.2 + 3;
+        });
+    }
+
+    // Firma spaces
+    checkPage(30);
+    curY += 6;
+    drawDivider();
+    const sigW = (CW-12)/3;
+    const sigLabels = ['Firma del Emisor','Firma del Alumno/a','Firma de Autoridad'];
+    sigLabels.forEach((lbl,i) => {
+        const x = ML + i*(sigW+6);
+        doc.setDrawColor(51,65,85);
+        doc.setLineWidth(0.5);
+        doc.line(x, curY+12, x+sigW, curY+12);
+        doc.setFont('helvetica','normal');
+        doc.setFontSize(7.5);
+        doc.setTextColor(100,116,139);
+        doc.text(lbl, x+sigW/2, curY+17, {align:'center'});
+    });
+    curY += 22;
+
+    // Footer on every page
+    const totalPages = doc.getNumberOfPages();
+    for(let p=1;p<=totalPages;p++){
+        doc.setPage(p);
+        doc.setFillColor(241,245,249);
+        doc.rect(0, PH-12, PW, 12, 'F');
+        doc.setDrawColor(203,213,225);
+        doc.line(0, PH-12, PW, PH-12);
+        doc.setFont('helvetica','normal');
+        doc.setFontSize(7);
+        doc.setTextColor(100,116,139);
+        doc.text('Sistema de Convivencia Escolar — Escuela Tecnica N-35 Eduardo Latzina — CABA', ML, PH-5);
+        doc.text(`Pag. ${p}/${totalPages}  |  Generado: ${new Date().toLocaleString('es-AR')}`, PW-MR, PH-5, {align:'right'});
+    }
+
+    doc.save(`Informe_${rep.id}_${(s?s.name:'alumno').replace(/\s+/g,'_')}.pdf`);
+    pushLog(`[PDF] Archivo PDF descargado: Informe_${rep.id}.pdf — Alumno: ${s?s.name:'?'}`);
+    showToast('PDF descargado correctamente.');
+}
+
+// ══════════════════════════════════════════════
+//  ALUMNOS
+// ══════════════════════════════════════════════
+function contarInformesAlumno(sid) {
+    const lista = reportsDb.filter(r => r.student_id === sid);
+    return {
+        total: lista.length,
+        leve: lista.filter(r => r.severity === 'LEVE').length,
+        grave: lista.filter(r => r.severity === 'GRAVE').length,
+        muy_grave: lista.filter(r => r.severity === 'MUY GRAVE').length,
+        suspenso: lista.filter(r => r.severity === 'SUSPENSO').length,
+        pendiente: lista.filter(r => r.status === 'Pendiente').length,
+        resuelto: lista.filter(r => r.status === 'Resuelto').length,
+        lista
+    };
+}
+
+function getInitials(name) {
+    return name.split(' ').slice(0,2).map(w => w[0]).join('').toUpperCase();
+}
+
+function renderAlumnosList() {
+    const q = (document.getElementById('filtro-alumno-nombre')?.value||'').toLowerCase();
+    const yr = document.getElementById('filtro-alumno-year')?.value||'';
+    const div = document.getElementById('filtro-alumno-division')?.value||'';
+    const orden = document.getElementById('filtro-alumno-orden')?.value||'informes_desc';
+
+    let students = studentsDb.filter(s => {
+        const nameMatch = s.name.toLowerCase().includes(q);
+        const yrMatch = !yr || String(s.year) === yr;
+        const divMatch = !div || String(s.division) === div;
+        return nameMatch && yrMatch && divMatch;
+    });
+
+    students = students.map(s => ({...s, _cnt: contarInformesAlumno(s.id).total}));
+
+    if(orden==='informes_desc') students.sort((a,b) => b._cnt - a._cnt);
+    else if(orden==='informes_asc') students.sort((a,b) => a._cnt - b._cnt);
+    else if(orden==='nombre_asc') students.sort((a,b) => a.name.localeCompare(b.name));
+    else if(orden==='nombre_desc') students.sort((a,b) => b.name.localeCompare(a.name));
+
+    const grid = document.getElementById('alumnos-grid');
+    const empty = document.getElementById('alumnos-empty');
+
+    if(students.length === 0){
+        grid.innerHTML = `<div class="students-table-header">
+            <span>Estudiante</span><span>Curso</span>
+            <span style="text-align:center;">Leves</span><span style="text-align:center;">Graves</span>
+            <span style="text-align:center;">Muy Gr.</span><span style="text-align:center;">Total</span>
+            <span></span></div>`;
+        empty.style.display = 'block';
+        return;
+    }
+    empty.style.display = 'none';
+
+    grid.innerHTML = `<div class="students-table-header">
+        <span>Estudiante</span><span>Curso</span>
+        <span style="text-align:center;">Leves</span><span style="text-align:center;">Graves</span>
+        <span style="text-align:center;">Muy Gr.</span><span style="text-align:center;">Total</span>
+        <span></span></div>` +
+    students.map(s => {
+        const c = contarInformesAlumno(s.id);
+        const leveHtml  = c.leve     > 0 ? `<span class="sev-count leve-c">${c.leve}</span>`     : `<span class="sev-count zero">—</span>`;
+        const graveHtml = c.grave    > 0 ? `<span class="sev-count grave-c">${c.grave}</span>`   : `<span class="sev-count zero">—</span>`;
+        const mgHtml    = c.muy_grave> 0 ? `<span class="sev-count mg-c">${c.muy_grave}</span>`  : `<span class="sev-count zero">—</span>`;
+        const totalHtml = c.total    > 0 ? `<span class="sev-count total-c">${c.total}</span>`   : `<span class="sev-count zero">0</span>`;
+        return `
+        <div class="student-card" onclick="abrirLegajoAlumno(${s.id})">
+            <div class="student-card-name-cell">
+                <div class="student-avatar">${getInitials(s.name)}</div>
+                <div class="student-card-info">
+                    <h4>${s.name}</h4>
+                    <p>DNI: ${s.dni}</p>
+                </div>
+            </div>
+            <div class="student-col-value">${s.course}</div>
+            <div style="text-align:center;">${leveHtml}</div>
+            <div style="text-align:center;">${graveHtml}</div>
+            <div style="text-align:center;">${mgHtml}</div>
+            <div style="text-align:center;">${totalHtml}</div>
+            <div class="student-row-action">
+                <button class="btn-ver-detalle" onclick="event.stopPropagation();abrirLegajoAlumno(${s.id})">Ver legajo →</button>
+            </div>
+        </div>`;
+    }).join('');
+}
+
+function abrirLegajoAlumno(sid) {
+    currentAlumnoId = sid;
+    const s = studentsDb.find(s => s.id === sid);
+    if(!s) return;
+
+    document.getElementById('view-alumnos-lista').style.display = 'none';
+    document.getElementById('view-alumno-detalle').style.display = 'block';
+
+    const c = contarInformesAlumno(sid);
+
+    // Ficha del alumno
+    document.getElementById('alumno-ficha-header').innerHTML = `
+        <div class="student-detail-strip" style="margin-bottom:20px;">
+            <div class="student-avatar-lg">${getInitials(s.name)}</div>
+            <div class="student-detail-info">
+                <h2>${s.name}</h2>
+                <div class="detail-sub">
+                    <span class="detail-chip">${s.course}</span>
+                    <span class="detail-chip">DNI ${s.dni}</span>
+                    <span class="detail-chip">${s.email}</span>
+                </div>
+            </div>
+        </div>
+        <div class="alumno-ficha" style="margin-bottom:20px;">
+            <div class="alumno-ficha-field">
+                <div class="field-label">Total de informes</div>
+                <div class="field-val">${c.total}</div>
+            </div>
+            <div class="alumno-ficha-field">
+                <div class="field-label">Pendientes</div>
+                <div class="field-val">${c.pendiente}</div>
+            </div>
+            <div class="alumno-ficha-field">
+                <div class="field-label">Resueltos</div>
+                <div class="field-val">${c.resuelto}</div>
+            </div>
+            <div class="alumno-ficha-field">
+                <div class="field-label">Instancia más grave</div>
+                <div class="field-val">${c.muy_grave > 0 ? '3ª — Muy Grave' : c.grave > 0 ? '2ª — Grave' : c.leve > 0 ? '1ª — Leve' : 'Sin informes'}</div>
+            </div>
+        </div>
+    `;
+
+    showSection('alumnos');
+    pushLog(`[VISTA] Legajo abierto — alumno ID ${sid}: ${s.name}`);
+}
+
+function volverALista() {
+    document.getElementById('view-alumnos-lista').style.display = 'block';
+    document.getElementById('view-alumno-detalle').style.display = 'none';
+    currentAlumnoId = null;
+}
+
+function abrirHistorialModal() {
+    const sid = currentAlumnoId;
+    const s = studentsDb.find(s => s.id === sid);
+    if(!s) return;
+    const c = contarInformesAlumno(sid);
+
+    document.getElementById('historial-modal-title').textContent = `Historial de ${s.name}`;
+
+    if(c.lista.length === 0){
+        document.getElementById('historial-modal-content').innerHTML = '<div class="empty-state"><div class="empty-icon">📋</div><p>Sin informes registrados</p></div>';
+    } else {
+        document.getElementById('historial-modal-content').innerHTML = c.lista.map(rep => {
+            const sev = rep.severity||'SUSPENSO';
+            const sevClass = {LEVE:'badge-leve',GRAVE:'badge-grave','MUY GRAVE':'badge-muygrave',SUSPENSO:'badge-suspenso'}[sev];
+            const sevLabel = {LEVE:'1ª Instancia — Leve',GRAVE:'2ª Instancia — Grave','MUY GRAVE':'3ª Instancia — Muy Grave',SUSPENSO:'Advertencia'}[sev]||sev;
+            const histClass = {LEVE:'leve',GRAVE:'grave','MUY GRAVE':'muy_grave',SUSPENSO:'suspenso'}[sev]||'suspenso';
+            const statusClass = {Resuelto:'badge-resuelto',Pendiente:'badge-pendiente',Anulado:'badge-anulado'}[rep.status]||'badge-pendiente';
+            return `
+            <div class="report-history-item ${histClass}">
+                <div class="report-history-item-header">
+                    <div>
+                        <div style="font-size:0.72rem;color:#94a3b8;">${rep.issue_date} · Informe #${rep.id}</div>
+                        <h5 style="margin-top:2px;">${rep.description.substring(0,70)}${rep.description.length>70?'...':''}</h5>
+                    </div>
+                    <div style="display:flex;flex-direction:column;gap:4px;align-items:flex-end;">
+                        <span class="badge ${statusClass}">${rep.status||'Pendiente'}</span>
+                        <span class="badge ${sevClass}">${sevLabel}</span>
+                    </div>
+                </div>
+                <p style="font-size:0.82rem;color:#64748b;margin:4px 0;">Emisor: ${rep.issuer_name||'—'}</p>
+                <div style="display:flex;gap:6px;margin-top:8px;">
+                    <button class="btn btn-secondary btn-sm" onclick="openDetailModal(${rep.id})">Ver detalle</button>
+                    <button class="btn btn-pdf btn-sm" onclick="downloadPDF(${rep.id})">⬇ PDF</button>
+                </div>
+            </div>`;
+        }).join('');
+    }
+
+    document.getElementById('modal-historial-alumno').classList.add('open');
+    pushLog(`[HISTORIAL] Abierto modal de historial para alumno ID ${sid}: ${s.name}`);
+}
+
+function cerrarHistorialModal() {
+    document.getElementById('modal-historial-alumno').classList.remove('open');
+}
+
+function downloadPDFAlumno() {
+    const s = studentsDb.find(s => s.id === currentAlumnoId);
+    if(!s) return;
+    showToast(`PDF del legajo de ${s.name} generado.`);
+    pushLog(`[PDF] Legajo descargado: ${s.name}`);
+}
+
+// ══════════════════════════════════════════════
+//  UTILS
+// ══════════════════════════════════════════════
+function pushLog(text) {
+    const logs = document.getElementById('backendLogs');
+    logs.textContent += '\n' + text;
+    logs.scrollTop = logs.scrollHeight;
+}
+
+function showToast(msg) {
+    const c = document.getElementById('toastContainer');
+    const t = document.createElement('div');
+    t.className = 'toast';
+    t.innerHTML = `<span>ℹ️</span><span>${msg}</span>`;
+    c.appendChild(t);
+    setTimeout(() => { t.style.opacity='0'; t.style.transition='opacity 0.3s'; setTimeout(() => t.remove(), 300); }, 3000);
+}
+
+// Close modals on overlay click
+document.getElementById('modal-informe').addEventListener('click', function(e){ if(e.target===this) closeReportModal(); });
+document.getElementById('modal-detalle').addEventListener('click', function(e){ if(e.target===this) closeDetailModal(); });
+document.getElementById('modal-historial-alumno').addEventListener('click', function(e){ if(e.target===this) cerrarHistorialModal(); });
+</script>
+</body>
+</html>
